@@ -40,8 +40,9 @@ imobiliárias, incorporadoras e correspondentes. Por isso:
 
 ## Marca
 
-Nome: NT CRM. Logo: a logo "NT" existente do dono + a palavra "CRM". Todo uso da marca
-passa por src/components/shared/Logo.tsx (trocar ali quando o arquivo chegar em public/brand/).
+Nome: NT CRM. Logo: o símbolo NT do site ntlabs.dev.br + a palavra "CRM". Cor principal
+vermelho #e3261c (token --primary). Todo uso da marca passa por src/components/shared/Logo.tsx;
+arquivo em public/brand/nt-logo.svg e ícone em src/app/icon.svg.
 
 ## Estrutura de pastas
 
