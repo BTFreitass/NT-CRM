@@ -58,7 +58,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
         { titulo: "Início", href: base },
         leads,
         disponibilidade,
-        { titulo: "Equipe", fase: 2 },
+        { titulo: "Equipe", href: `${base}/equipe` },
         { titulo: "Reservas", fase: 2 },
         { titulo: "Comissões", fase: 3 },
         agenda,
@@ -72,7 +72,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
           titulo: "Cadastros",
           itens: [
             { titulo: "Empreendimentos", href: `${base}/empreendimentos` },
-            { titulo: "Imobiliárias e corretores", fase: 2 },
+            { titulo: "Usuários e imobiliárias", href: `${base}/usuarios` },
             { titulo: "Correspondentes", fase: 3 },
           ],
         },

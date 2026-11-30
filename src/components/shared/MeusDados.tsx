@@ -6,6 +6,7 @@ import { PAINEIS } from "@/lib/paineis";
 import { formatarTelefone } from "@/lib/format";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { FormTrocarSenha } from "@/components/usuarios/FormTrocarSenha";
 
 export async function MeusDados({ perfil }: { perfil: Perfil }) {
   const ctx = await exigirContexto(perfil);
@@ -20,7 +21,8 @@ export async function MeusDados({ perfil }: { perfil: Perfil }) {
     ["Imobiliária", u.imobiliaria?.nomeFantasia ?? "—"],
   ];
   return (
-    <Card className="max-w-2xl">
+    <div className="grid max-w-2xl gap-4">
+    <Card>
       <CardHeader>
         <CardTitle>Meus dados</CardTitle>
       </CardHeader>
@@ -42,9 +44,18 @@ export async function MeusDados({ perfil }: { perfil: Perfil }) {
           </span>
         </div>
         <p className="pt-2 text-xs text-muted-foreground">
-          Edição de dados, troca de senha e autenticação em duas etapas chegam nas próximas fases.
+          Para mudar nome, e-mail ou perfis, fale com o gestor. Autenticação em duas etapas chega na Fase 4.
         </p>
       </CardContent>
     </Card>
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Trocar senha</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <FormTrocarSenha perfil={perfil} />
+      </CardContent>
+    </Card>
+    </div>
   );
 }
