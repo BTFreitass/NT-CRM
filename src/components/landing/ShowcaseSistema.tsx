@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BarChart3,
   Building2,
@@ -48,10 +48,26 @@ const COR_UNIDADE: Record<string, string> = {
 
 export function ShowcaseSistema() {
   const [aba, setAba] = useState<AbaId>("gestor");
+  const [pausado, setPausado] = useState(false);
   const ativa = ABAS.find((a) => a.id === aba)!;
 
+  useEffect(() => {
+    if (pausado) return;
+    const timer = setInterval(() => {
+      setAba((atual) => {
+        const idx = ABAS.findIndex((a) => a.id === atual);
+        return ABAS[(idx + 1) % ABAS.length].id;
+      });
+    }, 4500);
+    return () => clearInterval(timer);
+  }, [pausado]);
+
   return (
-    <div className="mx-auto mt-12 max-w-5xl">
+    <div
+      className="mx-auto mt-12 max-w-5xl"
+      onMouseEnter={() => setPausado(true)}
+      onMouseLeave={() => setPausado(false)}
+    >
       {/* Seletor de telas */}
       <div className="mb-4 flex flex-wrap items-center justify-center gap-2">
         {ABAS.map((item) => {
