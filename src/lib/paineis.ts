@@ -65,7 +65,13 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
         preCadastros,
         disponibilidade,
         reservas,
-        { titulo: "Financeiro", itens: [{ titulo: "Comissões", fase: 3 }] },
+        {
+          titulo: "Financeiro",
+          itens: [
+            { titulo: "Minhas comissões", href: `${base}/comissoes` },
+            { titulo: "Repasses", href: `${base}/repasses` },
+          ],
+        },
         agenda,
       ];
     case "IMOBILIARIA":
@@ -76,7 +82,13 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
         disponibilidade,
         reservas,
         { titulo: "Equipe", href: `${base}/equipe` },
-        { titulo: "Comissões", fase: 3 },
+        {
+          titulo: "Financeiro",
+          itens: [
+            { titulo: "Comissões", href: `${base}/comissoes` },
+            { titulo: "Repasses", href: `${base}/repasses` },
+          ],
+        },
         agenda,
       ];
     case "GESTOR":
@@ -89,7 +101,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
           itens: [
             { titulo: "Empreendimentos", href: `${base}/empreendimentos` },
             { titulo: "Usuários e imobiliárias", href: `${base}/usuarios` },
-            { titulo: "Correspondentes", fase: 3 },
+            { titulo: "Correspondentes", href: `${base}/correspondentes` },
           ],
         },
         {
@@ -101,7 +113,16 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
             { titulo: "Reservas (kanban)", href: `${base}/reservas/kanban` },
             { titulo: "Tabelas de preço", href: `${base}/tabelas-preco` },
             { titulo: "Modelos de contrato", href: `${base}/contratos/modelos` },
-            { titulo: "Comissões", fase: 3 },
+          ],
+        },
+        {
+          titulo: "Pós-venda",
+          itens: [
+            { titulo: "Repasses", href: `${base}/repasses` },
+            { titulo: "Repasses (kanban)", href: `${base}/repasses/kanban` },
+            { titulo: "Comissões", href: `${base}/comissoes` },
+            { titulo: "Regras de comissão", href: `${base}/comissoes/regras` },
+            { titulo: "Lotes de pagamento", href: `${base}/comissoes/lotes` },
           ],
         },
         agenda,
