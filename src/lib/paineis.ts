@@ -70,6 +70,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
           itens: [
             { titulo: "Minhas comissões", href: `${base}/comissoes` },
             { titulo: "Repasses", href: `${base}/repasses` },
+            { titulo: "Simulador de financiamento", href: `${base}/simulador` },
           ],
         },
         agenda,
@@ -134,9 +135,16 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
     case "CORRESPONDENTE":
       return [
         { titulo: "Início", href: base },
-        disponibilidade,
         preCadastros,
-        { titulo: "Repasses", fase: 3 },
+        {
+          titulo: "Repasses",
+          itens: [
+            { titulo: "Lista", href: `${base}/repasses` },
+            { titulo: "Andamento (kanban)", href: `${base}/repasses/kanban` },
+          ],
+        },
+        disponibilidade,
+        { titulo: "Simulador", href: `${base}/simulador` },
       ];
     case "PDV":
       return [
