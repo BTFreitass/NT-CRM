@@ -26,17 +26,19 @@ export async function registrarHistorico(
 }
 
 /** Compara dois objetos e grava uma linha por campo alterado. */
-export async function registrarDiferencas<T extends Record<string, Valor>>(
+export async function registrarDiferencas(
   tx: Tx,
   ctx: Pick<Contexto, "empresaId" | "usuarioId">,
   entidade: string,
   entidadeId: string,
-  antes: T,
-  depois: Partial<T>,
+  antes: object,
+  depois: object,
 ) {
-  for (const campo of Object.keys(depois)) {
-    const a = texto(antes[campo]);
-    const d = texto(depois[campo] as Valor);
+  const a0 = antes as Record<string, Valor>;
+  const d0 = depois as Record<string, Valor>;
+  for (const campo of Object.keys(d0)) {
+    const a = texto(a0[campo]);
+    const d = texto(d0[campo]);
     if (a !== d) await registrarHistorico(tx, ctx, entidade, entidadeId, campo, a, d);
   }
 }
