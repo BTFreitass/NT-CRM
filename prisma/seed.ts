@@ -65,61 +65,10 @@ const LEADS: {
 ];
 
 async function limpar() {
-  // Ordem respeita as chaves estrangeiras.
-  await prisma.$transaction([
-    prisma.imovelAvulso.deleteMany(),
-    prisma.comunicado.deleteMany(),
-    prisma.materialEmpreendimento.deleteMany(),
-    prisma.templateMensagem.deleteMany(),
-    prisma.faturaSaaS.deleteMany(),
-    prisma.analiseIA.deleteMany(),
-    prisma.pesquisaSatisfacao.deleteMany(),
-    prisma.chamadoAssistencia.deleteMany(),
-    prisma.etapaObra.deleteMany(),
-    prisma.boleto.deleteMany(),
-    prisma.integracaoLog.deleteMany(),
-    prisma.integracaoConfig.deleteMany(),
-    prisma.webhookLog.deleteMany(),
-    prisma.webhookEntrada.deleteMany(),
-    prisma.plantao.deleteMany(),
-    prisma.filaMembro.deleteMany(),
-    prisma.filaDistribuicao.deleteMany(),
-    prisma.cessao.deleteMany(),
-    prisma.comissao.deleteMany(),
-    prisma.pagamentoLote.deleteMany(),
-    prisma.comissaoRegra.deleteMany(),
-    prisma.repasse.deleteMany(),
-    prisma.contrato.deleteMany(),
-    prisma.modeloContrato.deleteMany(),
-    prisma.reservaParcela.deleteMany(),
-    prisma.reservaAssociado.deleteMany(),
-    prisma.reserva.deleteMany(),
-    prisma.preCadastro.deleteMany(),
-    prisma.tabelaPrecoItem.deleteMany(),
-    prisma.tabelaPrecoSerie.deleteMany(),
-    prisma.tabelaPreco.deleteMany(),
-    prisma.historico.deleteMany(),
-    prisma.notificacao.deleteMany(),
-    prisma.mensagem.deleteMany(),
-    prisma.documento.deleteMany(),
-    prisma.tarefa.deleteMany(),
-    prisma.interacao.deleteMany(),
-    prisma.lead.deleteMany(),
-    prisma.tokenSenha.deleteMany(),
-    prisma.usuarioPerfil.deleteMany(),
-    prisma.usuario.deleteMany(),
-    prisma.pessoa.deleteMany(),
-    prisma.unidade.deleteMany(),
-    prisma.bloco.deleteMany(),
-    prisma.etapa.deleteMany(),
-    prisma.empreendimentoImobiliaria.deleteMany(),
-    prisma.empreendimentoCorrespondente.deleteMany(),
-    prisma.empreendimento.deleteMany(),
-    prisma.imobiliaria.deleteMany(),
-    prisma.correspondente.deleteMany(),
-    prisma.workflowSituacao.deleteMany(),
-    prisma.empresa.deleteMany(),
-  ]);
+  // Uma única instrução TRUNCATE CASCADE evita dezenas de round-trips de rede (e timeout de 5s) entre Vercel e Supabase.
+  await prisma.$executeRawUnsafe(
+    'TRUNCATE TABLE "Empresa", "Historico", "Notificacao", "Documento", "Mensagem", "TokenSenha" CASCADE',
+  );
 }
 
 /** Cria as situações padrão que faltarem (por processo) e o modelo de contrato padrão. Idempotente. */
