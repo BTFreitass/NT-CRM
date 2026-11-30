@@ -1,3 +1,4 @@
+import "./zod-pt";
 /** Retorno padrão das Server Actions: nunca lançam para a UI. */
 export type Resultado<T = undefined> = { ok: true; data: T } | { ok: false; erro: string };
 
