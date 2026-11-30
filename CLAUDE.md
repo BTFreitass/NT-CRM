@@ -148,6 +148,14 @@ FilaDistribuicao, Campanha, Banner, Comunicado.)
 5. Pós-venda e IA: Portal do CLIENTE (boletos, obra, documentos, chamados), assistência
    técnica, pesquisas, IA (atendimento inicial, leitura de documentos), relatórios.
 
+## Estado atual
+
+- Fase 1 concluída em 30/11/2026 (inclui, a pedido do dono, cadastro de usuários/imobiliárias,
+  equipe da imobiliária e troca de senha, que eram da Fase 2).
+- Produção: Vercel (projeto nt-crm) + Supabase São Paulo. Deploy a cada merge no main.
+- Next 16 com Cache Components: leitura de sessão sempre via `auth()` de lib/auth.ts
+  (marca a rota como dinâmica); páginas dos painéis ficam dentro do Suspense do layout.
+
 ## Como trabalhar
 
 - Antes de codar uma funcionalidade, descreva o plano em poucos passos e siga.
