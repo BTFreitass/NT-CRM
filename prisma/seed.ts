@@ -583,6 +583,110 @@ async function main() {
     ],
   });
 
+  // ── Fase 5: Portal do Cliente, boletos, etapas da obra, assistência e NPS ──
+  const etapasObraDemo = [
+    { nome: "Fundação", percentual: 100 },
+    { nome: "Estrutura", percentual: 100 },
+    { nome: "Alvenaria", percentual: 80 },
+    { nome: "Instalações elétricas e hidráulicas", percentual: 45 },
+    { nome: "Acabamento e fachada", percentual: 15 },
+  ];
+  for (const [ordem, eo] of etapasObraDemo.entries()) {
+    await prisma.etapaObra.create({ data: { empresaId: E, empreendimentoId: empreendimento.id, ordem, ...eo } });
+  }
+  await prisma.empreendimento.update({ where: { id: empreendimento.id }, data: { percentualObra: 68 } });
+
+  const vendaCliente = await prisma.reserva.findFirst({
+    where: { empresaId: E, situacao: { finaliza: true } },
+    include: { pessoa: true },
+    orderBy: { criadoEm: "asc" },
+  });
+  if (vendaCliente) {
+    await prisma.usuario.create({
+      data: {
+        empresaId: E,
+        nome: vendaCliente.pessoa.nome,
+        email: "cliente@ntcrm.com.br",
+        senhaHash,
+        telefone: vendaCliente.pessoa.telefone,
+        pessoaId: vendaCliente.pessoaId,
+        perfis: { create: { perfil: "CLIENTE" } },
+      },
+    });
+
+    await prisma.boleto.createMany({
+      data: [
+        {
+          empresaId: E,
+          reservaId: vendaCliente.id,
+          descricao: "SINAL · Parcela 1",
+          nossoNumero: "2026000101",
+          linhaDigitavel: "00190.20260 00101.000010 00000.000001 1 10600001449500",
+          vencimento: dias(-25, 0),
+          valor: 14_495,
+          status: "PAGO",
+          pagoEm: dias(-26, 11),
+        },
+        {
+          empresaId: E,
+          reservaId: vendaCliente.id,
+          descricao: "MENSAL · Parcela 1",
+          nossoNumero: "2026000102",
+          linhaDigitavel: "00190.20260 00102.000010 00000.000001 1 10650000080528",
+          vencimento: dias(10, 0),
+          valor: 805.28,
+          status: "ABERTO",
+        },
+        {
+          empresaId: E,
+          reservaId: vendaCliente.id,
+          descricao: "MENSAL · Parcela 2",
+          nossoNumero: "2026000103",
+          linhaDigitavel: "00190.20260 00103.000010 00000.000001 1 10680000080528",
+          vencimento: dias(40, 0),
+          valor: 805.28,
+          status: "ABERTO",
+        },
+      ],
+    });
+
+    await prisma.chamadoAssistencia.create({
+      data: {
+        empresaId: E,
+        protocolo: "AT-2026-100001",
+        reservaId: vendaCliente.id,
+        pessoaId: vendaCliente.pessoaId,
+        categoria: "Esquadrias",
+        titulo: "Ajuste na fechadura da varanda",
+        descricao: "A porta de correr da varanda está raspando levemente ao trancar.",
+        prioridade: "MEDIA",
+        status: "VISTORIA_AGENDADA",
+        dataVistoria: dias(3, 14),
+        prazoConclusao: dias(10, 18),
+      },
+    });
+
+    await prisma.pesquisaSatisfacao.createMany({
+      data: [
+        {
+          empresaId: E,
+          reservaId: vendaCliente.id,
+          pessoaId: vendaCliente.pessoaId,
+          etapa: "COMPRA",
+          nota: 10,
+          comentario: "Atendimento excelente do início à assinatura do contrato!",
+          respondidaEm: dias(-10, 15),
+        },
+        {
+          empresaId: E,
+          reservaId: vendaCliente.id,
+          pessoaId: vendaCliente.pessoaId,
+          etapa: "ENTREGA",
+        },
+      ],
+    });
+  }
+
   // ── Notificações de exemplo ──
   for (const c of corretores) {
     await prisma.notificacao.create({

@@ -1,5 +1,12 @@
 import type { Perfil } from "@/generated/prisma/enums";
 
+export const TODOS_OS_PERFIS: Perfil[] = ["GESTOR", "IMOBILIARIA", "CORRETOR", "CORRESPONDENTE", "PDV", "CLIENTE"];
+
+/** Perfis que o usuário pode abrir. GESTOR (administrador) acessa todos os 6 painéis. */
+export function perfisAcessiveis(perfis: Perfil[]): Perfil[] {
+  return perfis.includes("GESTOR") ? TODOS_OS_PERFIS : perfis;
+}
+
 /** Rota base e nome de cada painel. */
 export const PAINEIS: Record<Perfil, { rota: string; nome: string; descricao: string }> = {
   GESTOR: { rota: "/gestor", nome: "Gestor", descricao: "Administração, cadastros e relatórios" },
@@ -125,8 +132,12 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
             { titulo: "Comissões", href: `${base}/comissoes` },
             { titulo: "Regras de comissão", href: `${base}/comissoes/regras` },
             { titulo: "Lotes de pagamento", href: `${base}/comissoes/lotes` },
+            { titulo: "Assistência técnica", href: `${base}/pos-venda/assistencia` },
+            { titulo: "Pesquisas (NPS)", href: `${base}/pos-venda/pesquisas` },
           ],
         },
+        { titulo: "Relatórios", href: `${base}/relatorios` },
+        { titulo: "IA", href: `${base}/ia` },
         agenda,
         {
           titulo: "Configurações",
@@ -162,9 +173,10 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
     case "CLIENTE":
       return [
         { titulo: "Início", href: base },
-        { titulo: "Minhas unidades", fase: 5 },
-        { titulo: "Financeiro", fase: 5 },
-        { titulo: "Obra", fase: 5 },
+        { titulo: "Minhas unidades", href: `${base}/unidades` },
+        { titulo: "Financeiro", href: `${base}/financeiro` },
+        { titulo: "Obra", href: `${base}/obra` },
+        { titulo: "Chamados", href: `${base}/chamados` },
       ];
   }
 }

@@ -24,7 +24,8 @@ export const authConfig = {
       }
       if (trigger === "update" && session?.perfilAtivo) {
         const pedido = session.perfilAtivo as Perfil;
-        if ((token.perfis ?? []).includes(pedido)) token.perfilAtivo = pedido;
+        const perfis = token.perfis ?? [];
+        if (perfis.includes(pedido) || perfis.includes("GESTOR")) token.perfilAtivo = pedido;
       }
       return token;
     },
