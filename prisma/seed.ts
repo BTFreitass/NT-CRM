@@ -1,14 +1,17 @@
 /**
- * Seed do NT CRM (Fase 1). Recria todos os dados de demonstração.
- * Senha de todos os usuários: ntcrm123
+ * Seed do NT CRM (Fase 1). Senha de todos os usuários: ntcrm123
+ *
+ * Por segurança, só cria os dados se o banco estiver VAZIO (sem empresas).
+ * Para apagar tudo e recriar (somente em desenvolvimento): npm run db:seed:recriar
  */
 import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type SituacaoUnidade, type TipoInteracao } from "../src/generated/prisma/client";
 import { calcularScore } from "../src/modules/leads/score";
+import { urlBanco } from "../src/lib/db-url";
 
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: urlBanco("migracao") }) });
 
 const SENHA = "ntcrm123";
 const agora = new Date();
@@ -102,7 +105,15 @@ async function limpar() {
 }
 
 async function main() {
-  await limpar();
+  const existentes = await prisma.empresa.count();
+  if (existentes > 0) {
+    if (!process.argv.includes("--recriar")) {
+      console.log("Banco já tem dados: seed ignorado. Use --recriar para apagar e recriar (só em desenvolvimento).");
+      return;
+    }
+    if (process.env.VERCEL_ENV === "production") throw new Error("--recriar não é permitido em produção.");
+    await limpar();
+  }
   const senhaHash = await bcrypt.hash(SENHA, 10);
 
   // ── Empresa (tenant) ──
