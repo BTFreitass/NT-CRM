@@ -158,6 +158,11 @@ FilaDistribuicao, Campanha, Banner, Comunicado.)
   Workflow genérico: mover(ctx, "Lead" | "PreCadastro" | "Reserva", id, situacaoId), com
   perfis permitidos e documentos obrigatórios por situação. Situações padrão em
   src/modules/workflow/padroes.ts (o seed só cria as que faltam em bancos existentes).
+- Fase 3 concluída em 30/11/2026: painel CORRESPONDENTE (fila, indicadores, simulador),
+  chat (Mensagem) em pré-cadastro e repasse, Repasse (1 por reserva, aberto quando a venda
+  finaliza) em kanban, ComissaoRegra (regra mais específica vence) + Comissao gerada na venda,
+  nota fiscal, PagamentoLote, distrato (estorna comissões, libera unidade) e Cessao.
+  mover() aceita também "Repasse" | "Comissao".
 - Produção: Vercel (projeto nt-crm) + Supabase São Paulo. Deploy a cada merge no main.
 - Next 16 com Cache Components: leitura de sessão sempre via `auth()` de lib/auth.ts
   (marca a rota como dinâmica); páginas dos painéis ficam dentro do Suspense do layout.
