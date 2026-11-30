@@ -157,7 +157,7 @@ async function main() {
       data: { empresaId: E, nome, email, senhaHash, ...extra, perfis: { create: perfis.map((perfil) => ({ perfil })) } },
     });
 
-  const gestor = await criarUsuario("Bruno Freitas", "gestor@ntcrm.com.br", ["GESTOR", "CORRETOR"], { telefone: "79999990000" });
+  await criarUsuario("Bruno Freitas", "gestor@ntcrm.com.br", ["GESTOR", "CORRETOR"], { telefone: "79999990000" });
   const gerente = await criarUsuario("Juliana Moraes", "imobiliaria@ntcrm.com.br", ["IMOBILIARIA"], {
     imobiliariaId: imobiliaria.id,
     telefone: "79999990001",

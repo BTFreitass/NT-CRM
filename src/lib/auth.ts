@@ -2,6 +2,7 @@ import "server-only";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { z } from "zod";
 import { authConfig } from "@/auth.config";
 import type { Perfil } from "@/generated/prisma/enums";
@@ -11,7 +12,7 @@ import type { Contexto } from "@/lib/scope";
 
 const credenciaisSchema = z.object({ email: z.string().email(), senha: z.string().min(1) });
 
-export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
+const nextAuth = NextAuth({
   ...authConfig,
   providers: [
     Credentials({
@@ -34,6 +35,17 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
     }),
   ],
 });
+
+export const { handlers, signIn, signOut, unstable_update } = nextAuth;
+
+/**
+ * Sessão atual. Marca a renderização como dinâmica antes de tocar no Auth.js
+ * (exigência do Cache Components do Next 16).
+ */
+export async function auth() {
+  await connection();
+  return nextAuth.auth();
+}
 
 /**
  * Garante sessão com o perfil exigido e devolve o Contexto para os services.
