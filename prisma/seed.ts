@@ -163,7 +163,7 @@ async function garantirPadroes(empresaId: string) {
  * Roda uma vez por banco (marcada em Historico) e SÓ se todos os usuários forem os de
  * demonstração; havendo qualquer usuário real, não apaga nada.
  */
-const RECRIACAO_DEMO = "recriacao-demo-2026-11-30-expansao-comercial";
+const RECRIACAO_DEMO = "recriacao-demo-2026-11-30-superadmin-separado";
 const DOMINIOS_DEMO = ["@ntcrm.com.br", "@exemplo.com.br"];
 
 async function recriacaoDemoPendente() {
@@ -244,6 +244,9 @@ async function main() {
 
   const gestorPrincipal = await criarUsuario("Bruno Freitas", "gestor@ntcrm.com.br", ["GESTOR", "CORRETOR"], {
     telefone: "79999990000",
+  });
+  await criarUsuario("Super Admin NT CRM", "superadmin@ntcrm.com.br", ["GESTOR"], {
+    telefone: "79999999999",
     superAdmin: true,
   });
   const gerente = await criarUsuario("Juliana Moraes", "imobiliaria@ntcrm.com.br", ["IMOBILIARIA"], {

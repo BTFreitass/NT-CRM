@@ -20,6 +20,7 @@ export const authConfig = {
         token.perfis = user.perfis;
         token.imobiliariaId = user.imobiliariaId;
         token.correspondenteId = user.correspondenteId;
+        token.superAdmin = Boolean(user.superAdmin);
         token.perfilAtivo = user.perfis.length === 1 ? user.perfis[0] : null;
       }
       if (trigger === "update" && session?.perfilAtivo) {
@@ -36,6 +37,7 @@ export const authConfig = {
       session.user.perfilAtivo = token.perfilAtivo;
       session.user.imobiliariaId = token.imobiliariaId;
       session.user.correspondenteId = token.correspondenteId;
+      session.user.superAdmin = Boolean(token.superAdmin);
       return session;
     },
   },

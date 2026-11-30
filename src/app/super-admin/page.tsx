@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Shield } from "lucide-react";
 import { auth } from "@/lib/auth";
+import { sairAction } from "@/app/actions/shell";
 import { formatarMoeda } from "@/lib/format";
 import { dadosSuperAdmin, verificarSuperAdmin } from "@/modules/saas/superadmin.service";
 import { Logo } from "@/components/shared/Logo";
@@ -29,9 +30,18 @@ export default async function SuperAdminPage() {
               <Shield className="size-3.5" /> Super-Admin SaaS
             </span>
           </div>
-          <Button asChild size="sm" variant="outline">
-            <Link href="/gestor">Voltar ao painel Gestor</Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            {session.user.perfis.includes("GESTOR") && (
+              <Button asChild size="sm" variant="outline">
+                <Link href="/gestor">Abrir painel da empresa</Link>
+              </Button>
+            )}
+            <form action={sairAction}>
+              <Button type="submit" size="sm" variant="ghost">
+                Sair
+              </Button>
+            </form>
+          </div>
         </div>
       </header>
 

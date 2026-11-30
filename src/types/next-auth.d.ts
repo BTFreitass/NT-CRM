@@ -8,6 +8,7 @@ declare module "next-auth" {
     perfis: Perfil[];
     imobiliariaId: string | null;
     correspondenteId: string | null;
+    superAdmin?: boolean;
   }
   interface Session {
     user: {
@@ -19,6 +20,7 @@ declare module "next-auth" {
       perfilAtivo: Perfil | null;
       imobiliariaId: string | null;
       correspondenteId: string | null;
+      superAdmin?: boolean;
     };
   }
 }
@@ -31,5 +33,6 @@ declare module "next-auth/jwt" {
     perfilAtivo: Perfil | null;
     imobiliariaId: string | null;
     correspondenteId: string | null;
+    superAdmin?: boolean;
   }
 }

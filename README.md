@@ -58,7 +58,8 @@ Senha de todos: `ntcrm123` — **troque antes de usar com dados reais.**
 
 | E-mail | Perfil |
 |---|---|
-| gestor@ntcrm.com.br | Gestor + Corretor (escolhe o painel) |
+| superadmin@ntcrm.com.br | **Super-Admin (dono do SaaS)** — entra direto em `/super-admin` |
+| gestor@ntcrm.com.br | Gestor + Corretor (escolhe o painel da empresa) |
 | imobiliaria@ntcrm.com.br | Imobiliária (NT Imóveis) |
 | corretor1@ntcrm.com.br, corretor2@ntcrm.com.br | Corretor |
 | pdv@ntcrm.com.br | Ponto de Venda |

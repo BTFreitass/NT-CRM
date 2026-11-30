@@ -45,6 +45,7 @@ export async function verificarCredenciais(email: string, senha: string, codigoT
     empresaId: usuario.empresaId,
     imobiliariaId: usuario.imobiliariaId,
     correspondenteId: usuario.correspondenteId,
+    superAdmin: usuario.superAdmin,
     perfis: usuario.perfis.map((p) => p.perfil),
   };
 }

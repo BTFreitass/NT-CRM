@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTheme } from "next-themes";
-import { LayoutGrid, LogOut, Monitor, Moon, Sun, UserRound } from "lucide-react";
+import { LayoutGrid, LogOut, Monitor, Moon, Shield, Sun, UserRound } from "lucide-react";
 import type { Perfil } from "@/generated/prisma/enums";
 import { sairAction } from "@/app/actions/shell";
 import { PAINEIS } from "@/lib/paineis";
@@ -25,11 +25,13 @@ export function MenuUsuario({
   email,
   perfilAtual,
   perfis,
+  superAdmin = false,
 }: {
   nome: string;
   email: string;
   perfilAtual: Perfil;
   perfis: Perfil[];
+  superAdmin?: boolean;
 }) {
   const { theme, setTheme } = useTheme();
   return (
@@ -56,6 +58,13 @@ export function MenuUsuario({
           <DropdownMenuItem asChild>
             <Link href="/escolher-painel">
               <LayoutGrid /> Trocar de painel
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {superAdmin && (
+          <DropdownMenuItem asChild>
+            <Link href="/super-admin">
+              <Shield /> Super-Admin (SaaS)
             </Link>
           </DropdownMenuItem>
         )}

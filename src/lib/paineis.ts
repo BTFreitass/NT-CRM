@@ -159,7 +159,6 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
             { titulo: "Webhooks e vencimentos", href: `${base}/configuracoes/webhooks` },
             { titulo: "Integrações", href: `${base}/configuracoes/integracoes` },
             { titulo: "Plano e cobrança", href: `${base}/configuracoes/plano` },
-            { titulo: "Super-Admin (SaaS)", href: "/super-admin" },
           ],
         },
       ];

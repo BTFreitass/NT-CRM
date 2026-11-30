@@ -45,7 +45,13 @@ export async function AppShell({ perfil, children }: { perfil: Perfil; children:
                 criadoEm: n.criadoEm.toISOString(),
               }))}
             />
-            <MenuUsuario nome={ctx.nome} email={ctx.email} perfilAtual={perfil} perfis={perfis} />
+            <MenuUsuario
+              nome={ctx.nome}
+              email={ctx.email}
+              perfilAtual={perfil}
+              perfis={perfis}
+              superAdmin={Boolean(session?.user.superAdmin)}
+            />
           </div>
         </div>
       </header>
