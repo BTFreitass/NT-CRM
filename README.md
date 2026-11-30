@@ -4,6 +4,8 @@ CRM imobiliário com 6 painéis sobre uma única base: **Gestor, Imobiliária, C
 Correspondente, Ponto de Venda e Portal do Cliente**. Multi-empresa (SaaS) desde o início.
 Contexto completo, regras de arquitetura e roadmap em [`CLAUDE.md`](./CLAUDE.md).
 
+**Em que fase está e o que falta fazer:** [`ESTADO-DO-PROJETO.md`](./ESTADO-DO-PROJETO.md).
+
 - Produção: https://nt-crm-eight.vercel.app (deploy automático a cada merge no `main`)
 - Stack: Next.js 16 · TypeScript · Tailwind + shadcn/ui · Prisma 7 + PostgreSQL · Auth.js v5 · Vitest · Playwright
 

@@ -163,6 +163,7 @@ FilaDistribuicao, Campanha, Banner, Comunicado.)
   finaliza) em kanban, ComissaoRegra (regra mais específica vence) + Comissao gerada na venda,
   nota fiscal, PagamentoLote, distrato (estorna comissões, libera unidade) e Cessao.
   mover() aceita também "Repasse" | "Comissao".
+- Próxima: Fase 4. Ao concluir cada fase, atualizar também ESTADO-DO-PROJETO.md (visão do dono).
 - Produção: Vercel (projeto nt-crm) + Supabase São Paulo. Deploy a cada merge no main.
 - Next 16 com Cache Components: leitura de sessão sempre via `auth()` de lib/auth.ts
   (marca a rota como dinâmica); páginas dos painéis ficam dentro do Suspense do layout.
