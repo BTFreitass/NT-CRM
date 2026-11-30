@@ -1,0 +1,244 @@
+import Link from "next/link";
+import { CalendarDays, Columns3, ExternalLink, LayoutGrid, Plus } from "lucide-react";
+import type { Perfil } from "@/generated/prisma/enums";
+import { exigirContexto } from "@/lib/auth";
+import { agoraMs } from "@/lib/datas";
+import { diasDesde, formatarTelefone } from "@/lib/format";
+import { PAINEIS } from "@/lib/paineis";
+import { cardsEmpreendimentos, contadoresLeads, rankingCorretores, tarefasDoPainel, ultimosLeads } from "@/modules/dashboard/dashboard.service";
+import { StatusBadge } from "@/components/shared/StatusBadge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ItemTarefa } from "@/components/agenda/ItemTarefa";
+import { Calculadora } from "./Calculadora";
+
+const SIMULADORES = [
+  ["Caixa", "https://www.caixa.gov.br/voce/habitacao/Paginas/default.aspx"],
+  ["Banco do Brasil", "https://www.bb.com.br/site/pra-voce/financiamentos/financiamento-imobiliario/"],
+  ["Bradesco", "https://banco.bradesco/html/classic/produtos-servicos/emprestimo-e-financiamento/imoveis/index.shtm"],
+  ["Santander", "https://www.santander.com.br/creditos-e-financiamentos/para-voce/financiamento-imobiliario"],
+  ["Itaú", "https://www.itau.com.br/emprestimos-financiamentos/credito-imobiliario"],
+  ["Banese", "https://www.banese.com.br/"],
+] as const;
+
+/** Início dos painéis Corretor, Imobiliária e Gestor. Equipe = contadores somados no escopo + ranking. */
+export async function InicioPainel({ perfil }: { perfil: Perfil }) {
+  const ctx = await exigirContexto(perfil);
+  const base = PAINEIS[perfil].rota;
+  const equipe = perfil !== "CORRETOR";
+  const [contadores, leads, tarefas, emps, ranking] = await Promise.all([
+    contadoresLeads(ctx),
+    ultimosLeads(ctx, 10),
+    tarefasDoPainel(ctx),
+    cardsEmpreendimentos(ctx),
+    equipe ? rankingCorretores(ctx) : Promise.resolve([]),
+  ]);
+  const agora = agoraMs();
+  const qs = (f: Record<string, string>) => new URLSearchParams(f).toString();
+
+  return (
+    <div className="grid gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">Olá, {ctx.nome.split(" ")[0]}</h1>
+          <p className="text-sm text-muted-foreground">{equipe ? "Resumo da sua equipe" : "Seu resumo de hoje"}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild>
+            <Link href={`${base}/leads/novo`}>
+              <Plus /> Novo lead
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href={`${base}/leads/kanban`}>
+              <Columns3 /> Kanban
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href={`${base}/disponibilidade`}>
+              <LayoutGrid /> Espelho
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href={`${base}/agenda`}>
+              <CalendarDays /> Agenda
+            </Link>
+          </Button>
+        </div>
+      </div>
+
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Contadores de leads">
+        {contadores.map((c) => (
+          <Link key={c.chave} href={`${base}/leads?${qs(c.filtro)}`} className="group">
+            <Card className="py-4 transition group-hover:border-primary">
+              <CardContent className="px-4">
+                <p className="text-xs text-muted-foreground">{c.rotulo}</p>
+                <p className="text-3xl font-semibold tabular-nums" data-testid={`contador-${c.chave}`}>
+                  {c.valor}
+                </p>
+              </CardContent>
+            </Card>
+          </Link>
+        ))}
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid content-start gap-6 lg:col-span-2">
+          {equipe && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Ranking de corretores</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {ranking.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Nenhum corretor ativo.</p>
+                ) : (
+                  <table className="w-full text-sm">
+                    <thead className="text-xs text-muted-foreground">
+                      <tr>
+                        <th className="pb-2 text-left">#</th>
+                        <th className="pb-2 text-left">Corretor</th>
+                        <th className="pb-2 text-right">Leads</th>
+                        <th className="pb-2 text-right">Visitas</th>
+                        <th className="pb-2 text-right">Vendas</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {ranking.map((r, i) => (
+                        <tr key={r.id} className="border-t">
+                          <td className="py-2 text-muted-foreground">{i + 1}</td>
+                          <td className="py-2">
+                            <Link href={`${base}/leads?corretor=${r.id}`} className="font-medium hover:underline">
+                              {r.nome}
+                            </Link>
+                            {perfil === "GESTOR" && r.imobiliaria && <span className="block text-xs text-muted-foreground">{r.imobiliaria}</span>}
+                          </td>
+                          <td className="py-2 text-right tabular-nums">{r.leads}</td>
+                          <td className="py-2 text-right tabular-nums">{r.visitas}</td>
+                          <td className="py-2 text-right tabular-nums">{r.vendas}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="text-base">Últimos leads</CardTitle>
+              <Link href={`${base}/leads`} className="text-sm text-primary hover:underline">
+                Ver todos
+              </Link>
+            </CardHeader>
+            <CardContent>
+              {leads.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Nenhum lead ainda.</p>
+              ) : (
+                <ul className="divide-y">
+                  {leads.map((l) => (
+                    <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
+                      <Link href={`${base}/leads/${l.id}`} className="min-w-40 flex-1 font-medium hover:underline">
+                        {l.pessoa.nome}
+                        <span className="block text-xs font-normal text-muted-foreground">{formatarTelefone(l.pessoa.telefone)}</span>
+                      </Link>
+                      <StatusBadge nome={l.situacao.nome} cor={l.situacao.cor} />
+                      <span className="w-10 text-right text-xs text-muted-foreground">{diasDesde(l.criadoEm)}d</span>
+                      <span className="w-12 text-right font-semibold tabular-nums">{l.score}%</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+
+          <section className="grid gap-3">
+            <h2 className="font-semibold">Empreendimentos</h2>
+            {emps.length === 0 && <p className="text-sm text-muted-foreground">Nenhum empreendimento disponível.</p>}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {emps.map((e) => (
+                <Card key={e.id} className="py-4">
+                  <CardContent className="grid gap-2 px-4">
+                    <div>
+                      <p className="font-medium">{e.nome}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {e.cidade}/{e.uf} · {e.statusObra}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between text-sm">
+                      <span>
+                        <strong className="text-green-600">{e.totais.DISPONIVEL}</strong> disponíveis
+                      </span>
+                      <span className="text-xs text-muted-foreground">obra {e.percentualObra}%</span>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                      <div className="h-full bg-primary" style={{ width: `${e.percentualObra}%` }} />
+                    </div>
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`${base}/disponibilidade?empreendimento=${e.id}`}>Abrir empreendimento</Link>
+                    </Button>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        <div className="grid content-start gap-6">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="text-base">Tarefas de hoje</CardTitle>
+              <Link href={`${base}/agenda?visao=dia`} className="text-sm text-primary hover:underline">
+                Agenda
+              </Link>
+            </CardHeader>
+            <CardContent className="grid gap-4">
+              {tarefas.deHoje.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Nada para hoje.</p>
+              ) : (
+                <ul className="grid gap-2">
+                  {tarefas.deHoje.map((t) => (
+                    <ItemTarefa key={t.id} t={t} perfil={perfil} base={base} mostrarResponsavel={equipe} agora={agora} />
+                  ))}
+                </ul>
+              )}
+              {tarefas.atrasadas.length > 0 && (
+                <div className="grid gap-2">
+                  <p className="text-sm font-medium text-destructive">Atrasadas ({tarefas.atrasadas.length})</p>
+                  <ul className="grid gap-2">
+                    {tarefas.atrasadas.slice(0, 8).map((t) => (
+                      <ItemTarefa key={t.id} t={t} perfil={perfil} base={base} mostrarData mostrarResponsavel={equipe} agora={agora} />
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Calculadora financeira</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Calculadora />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Simuladores dos bancos</CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-2 gap-2">
+              {SIMULADORES.map(([nome, url]) => (
+                <a key={nome} href={url} target="_blank" rel="noreferrer" className="flex items-center justify-between rounded-md border px-3 py-2 text-sm hover:bg-accent">
+                  {nome} <ExternalLink className="size-3.5 text-muted-foreground" />
+                </a>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
