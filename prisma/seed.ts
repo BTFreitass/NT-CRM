@@ -141,16 +141,40 @@ async function garantirPadroes(empresaId: string) {
   return mapas;
 }
 
+/**
+ * Recriação única dos dados de demonstração, autorizada pelo dono em 30/11/2026 (Fase 3).
+ * Roda uma vez por banco (marcada em Historico) e SÓ se todos os usuários forem os de
+ * demonstração; havendo qualquer usuário real, não apaga nada.
+ */
+const RECRIACAO_DEMO = "recriacao-demo-2026-11-30-fase3";
+const DOMINIOS_DEMO = ["@ntcrm.com.br", "@exemplo.com.br"];
+
+async function recriacaoDemoPendente() {
+  const feita = await prisma.historico.findFirst({ where: { entidade: "Sistema", entidadeId: RECRIACAO_DEMO } });
+  if (feita) return false;
+  const usuarios = await prisma.usuario.findMany({ select: { email: true } });
+  const reais = usuarios.filter((u) => !DOMINIOS_DEMO.some((d) => u.email.toLowerCase().endsWith(d)));
+  if (reais.length) {
+    console.log("Recriação da demonstração ignorada: existem %d usuário(s) reais.", reais.length);
+    return false;
+  }
+  return true;
+}
+
 async function main() {
   const existentes = await prisma.empresa.count();
   if (existentes > 0) {
-    if (!process.argv.includes("--recriar")) {
+    if (await recriacaoDemoPendente()) {
+      console.log("Recriando os dados de demonstração (única vez).");
+      await limpar();
+    } else if (!process.argv.includes("--recriar")) {
       for (const e of await prisma.empresa.findMany({ select: { id: true } })) await garantirPadroes(e.id);
       console.log("Banco já tem dados: só conferi as situações e modelos padrão. Use --recriar para apagar e recriar (só em desenvolvimento).");
       return;
+    } else {
+      if (process.env.VERCEL_ENV === "production") throw new Error("--recriar não é permitido em produção.");
+      await limpar();
     }
-    if (process.env.VERCEL_ENV === "production") throw new Error("--recriar não é permitido em produção.");
-    await limpar();
   }
   const senhaHash = await bcrypt.hash(SENHA, 10);
 
@@ -525,6 +549,10 @@ async function main() {
   const pessoaOutra = await prisma.pessoa.create({ data: { empresaId: outra.id, nome: "Cliente da Outra Empresa", telefone: "11988887777" } });
   await prisma.lead.create({
     data: { empresaId: outra.id, pessoaId: pessoaOutra.id, situacaoId: situacaoOutra.id, origem: "Site", corretorId: gestorOutra.id },
+  });
+
+  await prisma.historico.create({
+    data: { empresaId: E, entidade: "Sistema", entidadeId: RECRIACAO_DEMO, campo: "seed", depois: "dados de demonstração criados" },
   });
 
   console.log("Seed concluído. Usuários (senha: %s):", SENHA);
