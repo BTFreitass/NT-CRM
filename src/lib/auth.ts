@@ -10,18 +10,22 @@ import { verificarCredenciais } from "@/modules/auth/auth.service";
 import { PAINEIS } from "@/lib/paineis";
 import type { Contexto } from "@/lib/scope";
 
-const credenciaisSchema = z.object({ email: z.string().email(), senha: z.string().min(1) });
+const credenciaisSchema = z.object({
+  email: z.string().email(),
+  senha: z.string().min(1),
+  codigoTotp: z.string().optional(),
+});
 
 const nextAuth = NextAuth({
   ...authConfig,
   providers: [
     Credentials({
-      credentials: { email: {}, senha: {} },
+      credentials: { email: {}, senha: {}, codigoTotp: {} },
       async authorize(raw) {
         const parsed = credenciaisSchema.safeParse(raw);
         if (!parsed.success) return null;
-        const u = await verificarCredenciais(parsed.data.email, parsed.data.senha);
-        if (!u) return null;
+        const u = await verificarCredenciais(parsed.data.email, parsed.data.senha, parsed.data.codigoTotp);
+        if (!u || u.exigeTotp) return null;
         return {
           id: u.id,
           name: u.nome,

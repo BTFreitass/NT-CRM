@@ -7,6 +7,7 @@ import { formatarTelefone } from "@/lib/format";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { FormTrocarSenha } from "@/components/usuarios/FormTrocarSenha";
+import { Configurar2FA } from "@/components/usuarios/Configurar2FA";
 
 export async function MeusDados({ perfil }: { perfil: Perfil }) {
   const ctx = await exigirContexto(perfil);
@@ -44,8 +45,16 @@ export async function MeusDados({ perfil }: { perfil: Perfil }) {
           </span>
         </div>
         <p className="pt-2 text-xs text-muted-foreground">
-          Para mudar nome, e-mail ou perfis, fale com o gestor. Autenticação em duas etapas chega na Fase 4.
+          Para mudar nome, e-mail ou perfis, fale com o gestor.
         </p>
+      </CardContent>
+    </Card>
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Autenticação em duas etapas (2FA)</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <Configurar2FA ativoInicial={u.totpAtivo} />
       </CardContent>
     </Card>
     <Card>

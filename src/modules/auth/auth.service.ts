@@ -3,13 +3,14 @@ import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { ErroNegocio } from "@/lib/result";
+import { gerarCodigosBackup, gerarSegredoTotp, hashCodigoBackup, montarOtpAuthUri, verificarCodigoTotp } from "./totp";
 
 export async function hashSenha(senha: string) {
   return bcrypt.hash(senha, 10);
 }
 
-/** Valida e-mail/senha. Retorna o usuário com perfis ou null. */
-export async function verificarCredenciais(email: string, senha: string) {
+/** Valida e-mail/senha (e 2FA quando ativo). Retorna o usuário com perfis ou null. */
+export async function verificarCredenciais(email: string, senha: string, codigoTotp?: string) {
   const usuario = await prisma.usuario.findUnique({
     where: { email: email.trim().toLowerCase() },
     include: { perfis: true, empresa: { select: { ativa: true } } },
@@ -17,7 +18,26 @@ export async function verificarCredenciais(email: string, senha: string) {
   if (!usuario || !usuario.ativo || !usuario.empresa.ativa) return null;
   const confere = await bcrypt.compare(senha, usuario.senhaHash);
   if (!confere) return null;
+
+  if (usuario.totpAtivo && usuario.totpSecret) {
+    const codigo = codigoTotp?.trim() ?? "";
+    if (!codigo) {
+      return { exigeTotp: true as const };
+    }
+    const okTotp = verificarCodigoTotp(usuario.totpSecret, codigo);
+    if (!okTotp) {
+      const h = hashCodigoBackup(codigo);
+      if (!usuario.totpBackupHashes.includes(h)) return null;
+      // Consome o código de recuperação usado
+      await prisma.usuario.update({
+        where: { id: usuario.id },
+        data: { totpBackupHashes: usuario.totpBackupHashes.filter((x) => x !== h) },
+      });
+    }
+  }
+
   return {
+    exigeTotp: false as const,
     id: usuario.id,
     nome: usuario.nome,
     email: usuario.email,
@@ -66,9 +86,48 @@ export async function dadosDoUsuario(usuarioId: string) {
       email: true,
       telefone: true,
       creci: true,
+      totpAtivo: true,
       empresa: { select: { nome: true } },
       imobiliaria: { select: { nomeFantasia: true } },
       perfis: { select: { perfil: true } },
     },
+  });
+}
+
+/** Inicia a configuração do 2FA gerando um novo segredo TOTP (ainda inativo até confirmar). */
+export async function iniciarConfiguracaoTotp(usuarioId: string) {
+  const usuario = await prisma.usuario.findUnique({ where: { id: usuarioId }, select: { email: true, totpAtivo: true } });
+  if (!usuario) throw new ErroNegocio("Usuário não encontrado.");
+  if (usuario.totpAtivo) throw new ErroNegocio("A autenticação em duas etapas já está ativa.");
+  const segredo = gerarSegredoTotp();
+  await prisma.usuario.update({ where: { id: usuarioId }, data: { totpSecret: segredo, totpAtivo: false } });
+  return { segredo, uri: montarOtpAuthUri(usuario.email, segredo) };
+}
+
+/** Confirma o código de 6 dígitos do aplicativo autenticador, ativa o 2FA e gera códigos de recuperação. */
+export async function confirmarAtivacaoTotp(usuarioId: string, codigo: string) {
+  const usuario = await prisma.usuario.findUnique({ where: { id: usuarioId }, select: { totpSecret: true } });
+  if (!usuario?.totpSecret) throw new ErroNegocio("Inicie a configuração do 2FA primeiro.");
+  if (!verificarCodigoTotp(usuario.totpSecret, codigo)) {
+    throw new ErroNegocio("Código inválido. Confira o relógio do celular e tente novamente.");
+  }
+  const { codigos, hashes } = gerarCodigosBackup(8);
+  await prisma.usuario.update({
+    where: { id: usuarioId },
+    data: { totpAtivo: true, totpBackupHashes: hashes },
+  });
+  return { codigosBackup: codigos };
+}
+
+/** Desativa o 2FA mediante confirmação da senha atual. */
+export async function desativarTotp(usuarioId: string, senhaAtual: string) {
+  const usuario = await prisma.usuario.findUnique({ where: { id: usuarioId }, select: { senhaHash: true, totpAtivo: true } });
+  if (!usuario) throw new ErroNegocio("Usuário não encontrado.");
+  if (!usuario.totpAtivo) throw new ErroNegocio("O 2FA não está ativo.");
+  const confere = await bcrypt.compare(senhaAtual, usuario.senhaHash);
+  if (!confere) throw new ErroNegocio("Senha atual incorreta.");
+  await prisma.usuario.update({
+    where: { id: usuarioId },
+    data: { totpAtivo: false, totpSecret: null, totpBackupHashes: [] },
   });
 }

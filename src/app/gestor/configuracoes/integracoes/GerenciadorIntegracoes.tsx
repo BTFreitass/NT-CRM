@@ -1,0 +1,238 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
+import { FileSignature, MessageSquare, Send } from "lucide-react";
+import type { TipoIntegracao } from "@/generated/prisma/enums";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { PROVEDORES_ASSINATURA, PROVEDORES_WHATSAPP } from "@/modules/integracoes/integracoes.providers";
+import { salvarIntegracaoAction, testarIntegracaoAction } from "./actions";
+
+type ConfigUI = {
+  tipo: TipoIntegracao;
+  provedor: string;
+  ativa: boolean;
+  modoSimulacao: boolean;
+  baseUrl: string;
+  phoneNumberId: string;
+  instancia: string;
+  temToken: boolean;
+};
+
+type LogUI = {
+  id: string;
+  tipo: TipoIntegracao;
+  provedor: string;
+  evento: string;
+  destino: string | null;
+  status: string;
+  detalhes: string | null;
+  criadoEm: string;
+};
+
+function CardIntegracao({
+  titulo,
+  descricao,
+  icone,
+  provedores,
+  inicial,
+  placeholderDestino,
+}: {
+  titulo: string;
+  descricao: string;
+  icone: React.ReactNode;
+  provedores: readonly { id: string; nome: string }[];
+  inicial: ConfigUI;
+  placeholderDestino: string;
+}) {
+  const [pendente, startTransition] = useTransition();
+  const [provedor, setProvedor] = useState(inicial.provedor);
+  const [ativa, setAtiva] = useState(inicial.ativa);
+  const [modoSimulacao, setModoSimulacao] = useState(inicial.modoSimulacao);
+  const [baseUrl, setBaseUrl] = useState(inicial.baseUrl);
+  const [phoneNumberId, setPhoneNumberId] = useState(inicial.phoneNumberId);
+  const [instancia, setInstancia] = useState(inicial.instancia);
+  const [apiToken, setApiToken] = useState("");
+  const [destinoTeste, setDestinoTeste] = useState("");
+
+  function salvar(e: React.FormEvent) {
+    e.preventDefault();
+    startTransition(async () => {
+      const r = await salvarIntegracaoAction({
+        tipo: inicial.tipo,
+        provedor,
+        ativa,
+        modoSimulacao,
+        baseUrl,
+        phoneNumberId,
+        instancia,
+        apiToken: apiToken || undefined,
+      });
+      if (!r.ok) {
+        toast.error(r.erro);
+        return;
+      }
+      toast.success(`${titulo} salvo.`);
+      setApiToken("");
+    });
+  }
+
+  function testar() {
+    startTransition(async () => {
+      const r = await testarIntegracaoAction(inicial.tipo, destinoTeste);
+      if (!r.ok) {
+        toast.error(r.erro);
+        return;
+      }
+      toast.success(r.data.detalhes);
+    });
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          {icone} {titulo}
+          <Badge variant={modoSimulacao ? "secondary" : "default"}>{modoSimulacao ? "Simulação" : "Produção"}</Badge>
+        </CardTitle>
+        <CardDescription>{descricao}</CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-4">
+        <form onSubmit={salvar} className="grid gap-3.5">
+          <div className="grid gap-1.5">
+            <Label>Provedor</Label>
+            <select
+              value={provedor}
+              onChange={(e) => setProvedor(e.target.value)}
+              className="flex h-9 w-full rounded-md border bg-background px-3 text-sm"
+            >
+              {provedores.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nome}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-wrap gap-4 text-sm">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={ativa} onChange={(e) => setAtiva(e.target.checked)} />
+              Integração ativa
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={modoSimulacao} onChange={(e) => setModoSimulacao(e.target.checked)} />
+              Modo simulação (sem chamadas pagas)
+            </label>
+          </div>
+
+          {provedor !== "SIMULACAO" && (
+            <div className="grid gap-3 rounded-md border p-3">
+              {inicial.tipo === "WHATSAPP" && provedor === "META_CLOUD" && (
+                <div className="grid gap-1">
+                  <Label className="text-xs">Phone Number ID (Meta)</Label>
+                  <Input value={phoneNumberId} onChange={(e) => setPhoneNumberId(e.target.value)} placeholder="Ex.: 109876543210" />
+                </div>
+              )}
+              {inicial.tipo === "WHATSAPP" && provedor === "EVOLUTION" && (
+                <>
+                  <div className="grid gap-1">
+                    <Label className="text-xs">URL da instância</Label>
+                    <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://api.suainstancia.com" />
+                  </div>
+                  <div className="grid gap-1">
+                    <Label className="text-xs">Nome da instância</Label>
+                    <Input value={instancia} onChange={(e) => setInstancia(e.target.value)} placeholder="nt-crm" />
+                  </div>
+                </>
+              )}
+              <div className="grid gap-1">
+                <Label className="text-xs">
+                  Token / API Key {inicial.temToken && "(já configurado — deixe vazio para manter)"}
+                </Label>
+                <Input type="password" value={apiToken} onChange={(e) => setApiToken(e.target.value)} placeholder="Cole a chave da API" />
+              </div>
+            </div>
+          )}
+
+          <Button type="submit" disabled={pendente}>
+            Salvar configuração
+          </Button>
+        </form>
+
+        <div className="flex gap-2 border-t pt-3">
+          <Input
+            value={destinoTeste}
+            onChange={(e) => setDestinoTeste(e.target.value)}
+            placeholder={placeholderDestino}
+          />
+          <Button type="button" variant="outline" disabled={pendente} onClick={testar}>
+            <Send className="size-3.5" /> Testar
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function GerenciadorIntegracoes({
+  whatsapp,
+  assinatura,
+  logs,
+}: {
+  whatsapp: ConfigUI;
+  assinatura: ConfigUI;
+  logs: LogUI[];
+}) {
+  return (
+    <div className="grid gap-6">
+      <div className="grid gap-6 lg:grid-cols-2">
+        <CardIntegracao
+          titulo="WhatsApp"
+          descricao="Envio de mensagens registradas automaticamente na timeline do lead."
+          icone={<MessageSquare className="size-4" />}
+          provedores={PROVEDORES_WHATSAPP}
+          inicial={whatsapp}
+          placeholderDestino="Telefone de teste (ex.: 79999990000)"
+        />
+        <CardIntegracao
+          titulo="Assinatura eletrônica"
+          descricao="Envio de contratos gerados na reserva para assinatura digital."
+          icone={<FileSignature className="size-4" />}
+          provedores={PROVEDORES_ASSINATURA}
+          inicial={assinatura}
+          placeholderDestino="E-mail de teste (ex.: cliente@email.com)"
+        />
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Histórico de integrações</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {logs.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nenhum disparo registrado ainda.</p>
+          ) : (
+            <div className="grid gap-2">
+              {logs.map((l) => (
+                <div key={l.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={l.status === "ERRO" ? "destructive" : l.status === "SIMULADO" ? "secondary" : "default"}>
+                      {l.status}
+                    </Badge>
+                    <span className="font-medium">{l.tipo === "WHATSAPP" ? "WhatsApp" : "Assinatura"}</span>
+                    <span className="text-xs text-muted-foreground">({l.provedor})</span>
+                    <span className="text-muted-foreground">{l.detalhes ?? l.evento}</span>
+                  </div>
+                  <span className="text-xs text-muted-foreground">{new Date(l.criadoEm).toLocaleString("pt-BR")}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

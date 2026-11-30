@@ -114,6 +114,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
             { titulo: "Reservas (kanban)", href: `${base}/reservas/kanban` },
             { titulo: "Tabelas de preço", href: `${base}/tabelas-preco` },
             { titulo: "Modelos de contrato", href: `${base}/contratos/modelos` },
+            { titulo: "Plantão / PDV", href: `${base}/plantao` },
           ],
         },
         {
@@ -129,7 +130,12 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
         agenda,
         {
           titulo: "Configurações",
-          itens: [{ titulo: "Workflow", href: `${base}/configuracoes/workflow` }],
+          itens: [
+            { titulo: "Workflow", href: `${base}/configuracoes/workflow` },
+            { titulo: "Filas e roleta", href: `${base}/configuracoes/distribuicao` },
+            { titulo: "Webhooks e vencimentos", href: `${base}/configuracoes/webhooks` },
+            { titulo: "Integrações", href: `${base}/configuracoes/integracoes` },
+          ],
         },
       ];
     case "CORRESPONDENTE":
@@ -150,8 +156,8 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
       return [
         { titulo: "Início", href: base },
         disponibilidade,
-        { titulo: "Recepção", fase: 4 },
-        { titulo: "Corretor da vez", fase: 4 },
+        { titulo: "Recepção", href: `${base}/recepcao` },
+        { titulo: "Corretor da vez", href: `${base}/corretor-da-vez` },
       ];
     case "CLIENTE":
       return [
