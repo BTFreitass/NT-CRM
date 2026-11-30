@@ -67,6 +67,19 @@ const LEADS: {
 async function limpar() {
   // Ordem respeita as chaves estrangeiras.
   await prisma.$transaction([
+    prisma.faturaSaaS.deleteMany(),
+    prisma.analiseIA.deleteMany(),
+    prisma.pesquisaSatisfacao.deleteMany(),
+    prisma.chamadoAssistencia.deleteMany(),
+    prisma.etapaObra.deleteMany(),
+    prisma.boleto.deleteMany(),
+    prisma.integracaoLog.deleteMany(),
+    prisma.integracaoConfig.deleteMany(),
+    prisma.webhookLog.deleteMany(),
+    prisma.webhookEntrada.deleteMany(),
+    prisma.plantao.deleteMany(),
+    prisma.filaMembro.deleteMany(),
+    prisma.filaDistribuicao.deleteMany(),
     prisma.cessao.deleteMany(),
     prisma.comissao.deleteMany(),
     prisma.pagamentoLote.deleteMany(),
@@ -142,11 +155,11 @@ async function garantirPadroes(empresaId: string) {
 }
 
 /**
- * Recriação única dos dados de demonstração, autorizada pelo dono em 30/11/2026 (Fase 3).
+ * Recriação única dos dados de demonstração, autorizada pelo dono em 30/11/2026 (Fases 1-5 + SaaS).
  * Roda uma vez por banco (marcada em Historico) e SÓ se todos os usuários forem os de
  * demonstração; havendo qualquer usuário real, não apaga nada.
  */
-const RECRIACAO_DEMO = "recriacao-demo-2026-11-30-fase3";
+const RECRIACAO_DEMO = "recriacao-demo-2026-11-30-fase5-saas";
 const DOMINIOS_DEMO = ["@ntcrm.com.br", "@exemplo.com.br"];
 
 async function recriacaoDemoPendente() {
@@ -180,7 +193,17 @@ async function main() {
 
   // ── Empresa (tenant) ──
   const empresa = await prisma.empresa.create({
-    data: { nome: "NT Imobiliária", slug: "nt", tipo: "IMOBILIARIA", plano: "interno" },
+    data: {
+      nome: "NT Imobiliária",
+      slug: "nt",
+      tipo: "IMOBILIARIA",
+      plano: "profissional",
+      statusAssinatura: "ATIVA",
+      limiteUsuarios: 50,
+      limiteLeads: 15_000,
+      limiteEmpreendimentos: 40,
+      valorMensal: 599,
+    },
   });
   const E = empresa.id;
 
@@ -565,7 +588,7 @@ async function main() {
     });
   }
 
-  await prisma.webhookEntrada.create({
+  const webhookSite = await prisma.webhookEntrada.create({
     data: {
       empresaId: E,
       nome: "Formulário do site institucional",
@@ -573,13 +596,165 @@ async function main() {
       empreendimentoId: empreendimento.id,
       token: "demo-site-ntcrm-fase4",
       ativo: true,
+      recebidos: 14,
+      ultimoRecebidoEm: dias(0, 9, 15),
     },
   });
+
+  await prisma.webhookEntrada.create({
+    data: {
+      empresaId: E,
+      nome: "Meta Lead Ads (Instagram / Facebook)",
+      origem: "Meta Ads",
+      empreendimentoId: empreendimento.id,
+      token: "demo-meta-ntcrm-fase4",
+      ativo: true,
+      recebidos: 22,
+      ultimoRecebidoEm: dias(-1, 18, 40),
+    },
+  });
+
+  await prisma.webhookLog.createMany({
+    data: [
+      {
+        empresaId: E,
+        webhookId: webhookSite.id,
+        status: "SUCESSO",
+        mensagem: `Atribuído a ${corretores[0].nome} (Roleta Geral · Site e Portais)`,
+        payload: { nome: "Ana Paula Ribeiro", telefone: "79991230001", utm_source: "Google" },
+        criadoEm: dias(0, 9, 15),
+      },
+      {
+        empresaId: E,
+        webhookId: webhookSite.id,
+        status: "ERRO",
+        mensagem: "Telefone inválido ou ausente no payload.",
+        payload: { nome: "Teste sem telefone" },
+        criadoEm: dias(-1, 15, 20),
+      },
+    ],
+  });
+
+  // Visitantes de hoje no PDV para popular a tela do estande imediatamente
+  const visitantesHoje = [
+    { nome: "Marcelo Nogueira", tel: "79998010001", email: "marcelo.n@email.com", corretor: corretores[0], hora: 9, min: 30 },
+    { nome: "Tatiana Vasconcelos", tel: "79998010002", email: "tatiana.v@email.com", corretor: corretores[1], hora: 10, min: 45 },
+  ];
+  for (const v of visitantesHoje) {
+    const pVis = await prisma.pessoa.create({
+      data: { empresaId: E, nome: v.nome, telefone: v.tel, email: v.email, cidade: "Aracaju", uf: "SE" },
+    });
+    const leadVis = await prisma.lead.create({
+      data: {
+        empresaId: E,
+        pessoaId: pVis.id,
+        empreendimentoId: empreendimento.id,
+        corretorId: v.corretor.id,
+        imobiliariaId: imobiliaria.id,
+        situacaoId: situacoes.get("Visita realizada")!,
+        origem: "Estande / PDV",
+        pdv: empreendimento.nome,
+        score: 75,
+        criadoEm: dias(0, v.hora, v.min),
+      },
+    });
+    await prisma.interacao.create({
+      data: {
+        empresaId: E,
+        leadId: leadVis.id,
+        tipo: "VISITA",
+        texto: `Recepção no estande (${empreendimento.nome}).`,
+        usuarioId: v.corretor.id,
+        criadoEm: dias(0, v.hora, v.min),
+      },
+    });
+  }
 
   await prisma.integracaoConfig.createMany({
     data: [
       { empresaId: E, tipo: "WHATSAPP", provedor: "SIMULACAO", ativa: true, modoSimulacao: true, config: {} },
       { empresaId: E, tipo: "ASSINATURA_ELETRONICA", provedor: "SIMULACAO", ativa: true, modoSimulacao: true, config: {} },
+    ],
+  });
+
+  await prisma.integracaoLog.createMany({
+    data: [
+      {
+        empresaId: E,
+        tipo: "WHATSAPP",
+        provedor: "SIMULACAO",
+        evento: "MENSAGEM_ENVIADA",
+        destino: "79991230001",
+        status: "SIMULADO",
+        detalhes: "[Simulação] Mensagem de boas-vindas preparada para +5579991230001.",
+        criadoEm: dias(0, 9, 20),
+      },
+      {
+        empresaId: E,
+        tipo: "ASSINATURA_ELETRONICA",
+        provedor: "SIMULACAO",
+        evento: "ENVELOPE_CRIADO",
+        destino: "rafael.cp@email.com",
+        status: "SIMULADO",
+        detalhes: "[Simulação] Envelope de contrato criado para Rafael Costa Pinto.",
+        criadoEm: dias(-5, 14, 10),
+      },
+    ],
+  });
+
+  // ── SaaS: faturas de exemplo + análises de IA ──
+  await prisma.faturaSaaS.createMany({
+    data: [
+      {
+        empresaId: E,
+        competencia: "10/2026",
+        plano: "Profissional",
+        valor: 599,
+        vencimento: dias(-25, 0),
+        status: "PAGA",
+        pagoEm: dias(-27, 11),
+      },
+      {
+        empresaId: E,
+        competencia: "11/2026",
+        plano: "Profissional",
+        valor: 599,
+        vencimento: dias(5, 0),
+        status: "ABERTA",
+        linkPagamento: "https://cobranca.simulada.ntcrm/fat-demo-112026",
+      },
+    ],
+  });
+
+  await prisma.analiseIA.createMany({
+    data: [
+      {
+        empresaId: E,
+        tipo: "ATENDIMENTO_LEAD",
+        provedor: "LOCAL_HEURISTICO",
+        entrada: "Olá, tenho interesse no 2 quartos com FGTS e renda de R$ 6.000. Quero agendar visita!",
+        resultado: {
+          intencao: "VISITA",
+          urgencia: "ALTA",
+          tipologiaDesejada: "2 quartos",
+          rendaEstimada: 6000,
+          possuiFgts: true,
+        },
+        criadoEm: dias(-1, 11, 0),
+      },
+      {
+        empresaId: E,
+        tipo: "LEITURA_DOCUMENTO",
+        provedor: "LOCAL_HEURISTICO",
+        entrada: "HOLERITE · Funcionário: Paulo Sérgio Matos · CPF: 153.509.460-56 · Salário: R$ 6.100,00",
+        resultado: {
+          tipoDocumento: "COMPROVANTE_RENDA",
+          nome: "Paulo Sérgio Matos",
+          cpf: "15350946056",
+          rendaMensal: 6100,
+        },
+        criadoEm: dias(-2, 16, 30),
+      },
     ],
   });
 
