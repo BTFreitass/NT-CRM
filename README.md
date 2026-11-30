@@ -63,6 +63,7 @@ Senha de todos: `ntcrm123` — **troque antes de usar com dados reais.**
 | corretor1@ntcrm.com.br, corretor2@ntcrm.com.br | Corretor |
 | pdv@ntcrm.com.br | Ponto de Venda |
 | correspondente@ntcrm.com.br | Correspondente |
+| cliente@ntcrm.com.br | Portal do Cliente |
 | gestor@exemplo.com.br | Gestor de outra empresa (prova o isolamento) |
 
 ## Scripts

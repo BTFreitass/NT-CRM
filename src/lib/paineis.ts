@@ -125,8 +125,12 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
             { titulo: "Comissões", href: `${base}/comissoes` },
             { titulo: "Regras de comissão", href: `${base}/comissoes/regras` },
             { titulo: "Lotes de pagamento", href: `${base}/comissoes/lotes` },
+            { titulo: "Assistência técnica", href: `${base}/pos-venda/assistencia` },
+            { titulo: "Pesquisas (NPS)", href: `${base}/pos-venda/pesquisas` },
           ],
         },
+        { titulo: "Relatórios", href: `${base}/relatorios` },
+        { titulo: "IA", href: `${base}/ia` },
         agenda,
         {
           titulo: "Configurações",
@@ -162,9 +166,10 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
     case "CLIENTE":
       return [
         { titulo: "Início", href: base },
-        { titulo: "Minhas unidades", fase: 5 },
-        { titulo: "Financeiro", fase: 5 },
-        { titulo: "Obra", fase: 5 },
+        { titulo: "Minhas unidades", href: `${base}/unidades` },
+        { titulo: "Financeiro", href: `${base}/financeiro` },
+        { titulo: "Obra", href: `${base}/obra` },
+        { titulo: "Chamados", href: `${base}/chamados` },
       ];
   }
 }

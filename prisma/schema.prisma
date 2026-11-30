@@ -106,6 +106,28 @@ enum TipoIntegracao {
   ASSINATURA_ELETRONICA
 }
 
+enum StatusBoleto {
+  ABERTO
+  PAGO
+  VENCIDO
+  CANCELADO
+}
+
+enum StatusChamado {
+  ABERTO
+  EM_ANALISE
+  VISTORIA_AGENDADA
+  EM_EXECUCAO
+  CONCLUIDO
+  CANCELADO
+}
+
+enum TipoPesquisa {
+  COMPRA
+  ENTREGA
+  ASSISTENCIA
+}
+
 // ───────────────────────── Empresa (tenant) ─────────────────────────
 
 model Empresa {
@@ -137,6 +159,11 @@ model Empresa {
   webhooksEntrada    WebhookEntrada[]
   integracoes        IntegracaoConfig[]
   integracaoLogs     IntegracaoLog[]
+  boletos            Boleto[]
+  etapasObra         EtapaObra[]
+  chamados           ChamadoAssistencia[]
+  pesquisas          PesquisaSatisfacao[]
+  analisesIA         AnaliseIA[]
 }
 
 // ───────────────────────── Usuários e parceiros ─────────────────────────
@@ -178,6 +205,8 @@ model Usuario {
   tokens           TokenSenha[]
   filasMembro      FilaMembro[]
   plantoes         Plantao[]
+  chamadosResp     ChamadoAssistencia[] @relation("ChamadoResponsavel")
+  analisesIA       AnaliseIA[]
 
   @@index([empresaId])
   @@index([imobiliariaId])
@@ -274,6 +303,7 @@ model Empreendimento {
   filasDistribuicao FilaDistribuicao[]
   plantoes          Plantao[]
   webhooksEntrada   WebhookEntrada[]
+  etapasObra        EtapaObra[]
 
   @@index([empresaId])
 }
@@ -374,8 +404,10 @@ model Pessoa {
   preCadastros PreCadastro[]
   reservas     Reserva[]
   associacoes  ReservaAssociado[]
-  cessoesDe    Cessao[]           @relation("CessaoDe")
-  cessoesPara  Cessao[]           @relation("CessaoPara")
+  cessoesDe    Cessao[]             @relation("CessaoDe")
+  cessoesPara  Cessao[]             @relation("CessaoPara")
+  chamados     ChamadoAssistencia[]
+  pesquisas    PesquisaSatisfacao[]
 
   @@unique([empresaId, cpf])
   @@index([empresaId, telefone])
@@ -682,6 +714,9 @@ model Reserva {
   repasse     Repasse?
   comissoes   Comissao[]
   cessoes     Cessao[]
+  boletos     Boleto[]
+  chamados    ChamadoAssistencia[]
+  pesquisas   PesquisaSatisfacao[]
 
   @@index([empresaId, corretorId])
   @@index([empresaId, imobiliariaId])
@@ -1007,6 +1042,116 @@ model IntegracaoLog {
   criadoEm   DateTime       @default(now())
 
   empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@index([empresaId, tipo, criadoEm])
+}
+
+
+// ───────────────────────── Fase 5: pós-venda e IA ─────────────────────────
+
+/// Boleto emitido para parcelas da reserva/venda (modo simulação ou gateway externo).
+model Boleto {
+  id             String       @id @default(cuid())
+  empresaId      String
+  reservaId      String
+  parcelaRef     String?
+  descricao      String
+  nossoNumero    String
+  linhaDigitavel String
+  vencimento     DateTime
+  valor          Decimal      @db.Decimal(14, 2)
+  status         StatusBoleto @default(ABERTO)
+  provedor       String       @default("SIMULACAO")
+  urlBoleto      String?
+  pagoEm         DateTime?
+  criadoEm       DateTime     @default(now())
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+  reserva Reserva @relation(fields: [reservaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, reservaId])
+  @@index([empresaId, status, vencimento])
+}
+
+/// Etapas do cronograma de obra exibidas no Portal do Cliente.
+model EtapaObra {
+  id               String   @id @default(cuid())
+  empresaId        String
+  empreendimentoId String
+  nome             String
+  percentual       Int      @default(0)
+  ordem            Int      @default(0)
+  atualizadoEm     DateTime @updatedAt
+
+  empresa        Empresa        @relation(fields: [empresaId], references: [id])
+  empreendimento Empreendimento @relation(fields: [empreendimentoId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, empreendimentoId, ordem])
+}
+
+/// Chamado de assistência técnica / pós-venda aberto pelo cliente ou gestor.
+model ChamadoAssistencia {
+  id             String        @id @default(cuid())
+  empresaId      String
+  protocolo      String
+  reservaId      String
+  pessoaId       String
+  categoria      String
+  titulo         String
+  descricao      String
+  prioridade     Prioridade    @default(MEDIA)
+  status         StatusChamado @default(ABERTO)
+  dataVistoria   DateTime?
+  prazoConclusao DateTime?
+  laudo          String?
+  responsavelId  String?
+  concluidoEm    DateTime?
+  criadoEm       DateTime      @default(now())
+  atualizadoEm   DateTime      @updatedAt
+
+  empresa     Empresa  @relation(fields: [empresaId], references: [id])
+  reserva     Reserva  @relation(fields: [reservaId], references: [id], onDelete: Cascade)
+  pessoa      Pessoa   @relation(fields: [pessoaId], references: [id])
+  responsavel Usuario? @relation("ChamadoResponsavel", fields: [responsavelId], references: [id])
+
+  @@unique([empresaId, protocolo])
+  @@index([empresaId, status])
+  @@index([empresaId, pessoaId])
+}
+
+/// Pesquisa de satisfação (NPS 0-10) por etapa da jornada do cliente.
+model PesquisaSatisfacao {
+  id           String       @id @default(cuid())
+  empresaId    String
+  reservaId    String
+  pessoaId     String
+  etapa        TipoPesquisa
+  nota         Int?
+  comentario   String?
+  respondidaEm DateTime?
+  criadoEm     DateTime     @default(now())
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+  reserva Reserva @relation(fields: [reservaId], references: [id], onDelete: Cascade)
+  pessoa  Pessoa  @relation(fields: [pessoaId], references: [id])
+
+  @@index([empresaId, etapa])
+  @@index([empresaId, pessoaId])
+}
+
+/// Histórico de execuções de IA (atendimento inicial de leads e leitura de documentos).
+model AnaliseIA {
+  id        String   @id @default(cuid())
+  empresaId String
+  tipo      String
+  provedor  String
+  entrada   String
+  resultado Json
+  usuarioId String?
+  criadoEm  DateTime @default(now())
+
+  empresa Empresa  @relation(fields: [empresaId], references: [id])
+  usuario Usuario? @relation(fields: [usuarioId], references: [id])
 
   @@index([empresaId, tipo, criadoEm])
 }

@@ -4,12 +4,11 @@
 
 | | |
 |---|---|
-| **Fase atual** | Fase 4 implementada na branch `fase-4` (pronta para validação e merge) |
-| **Próxima fase** | **Fase 5 — Pós-venda e IA** |
+| **Fase atual** | Todas as 5 fases implementadas (Fase 5 pronta na branch `fase-5`) |
 | **Site** | https://nt-crm-eight.vercel.app (atualiza sozinho a cada mudança aprovada no GitHub) |
 | **Código** | https://github.com/BTFreitass/NT-CRM |
 
-Progresso: **4 de 5 fases concluídas** ■■■■□
+Progresso: **5 de 5 fases concluídas** ■■■■■
 
 ---
 
@@ -55,18 +54,17 @@ Progresso: **4 de 5 fases concluídas** ■■■■□
 - Login em duas etapas (2FA TOTP RFC 6238) em `Meus dados` com códigos de recuperação e etapa de confirmação no `/login`
 - Integrações plugáveis de WhatsApp (Meta Cloud / Evolution) e Assinatura Eletrônica (ZapSign / Clicksign / D4Sign) em `/gestor/configuracoes/integracoes` com modo simulação pronto para conectar credenciais reais
 
+### Fase 5 — Pós-venda e IA (implementada em 30/11/2026)
+- Portal do Cliente (`/cliente`, `/cliente/unidades`, `/cliente/financeiro`, `/cliente/obra`, `/cliente/chamados`): unidades adquiridas, contratos, documentos, boletos com 2ª via/linha digitável, cronograma detalhado da obra, abertura de chamados e resposta a pesquisas NPS
+- Assistência técnica (`/gestor/pos-venda/assistencia`): gestão de chamados com protocolo, vistoria, prazo, laudo técnico e disparo automático de pesquisa ao concluir
+- Pesquisas de satisfação (`/gestor/pos-venda/pesquisas`): cálculo de NPS (promotores, neutros, detratores, média) e envio por etapa (compra, entrega, assistência)
+- Relatórios gerenciais e exportação CSV (`/gestor/relatorios` e `/api/relatorios/exportar`): visão consolidada (VGV, funil, comissões, repasses, boletos, assistência e NPS) e planilhas prontas para Excel
+- Assistente de IA (`/gestor/ia`): qualificação inicial de leads (SDR IA) e leitura/extração de dados de documentos, compatível com Gemini API (`GEMINI_API_KEY`) ou modo local sem custo
+
 ---
 
-## ⏳ Fases a fazer
-
-### Fase 5 — Pós-venda e IA (PRÓXIMA)
-| Item | Precisa de decisão/serviço externo? |
-|---|---|
-| Portal do Cliente: unidades, boletos, andamento da obra, documentos, chamados | Boletos: **sim** — banco ou gateway (ex.: Asaas, Iugu, Cora) |
-| Assistência técnica (chamados, vistoria, prazos) | Não |
-| Pesquisas de satisfação | Não |
-| IA: atendimento inicial de leads e leitura automática de documentos | **Sim** — provedor de IA (custo por uso) |
-| Relatórios gerenciais e exportação | Não |
+## ⏳ Próximos passos (pós-roadmap)
+Todas as 5 fases planejadas foram concluídas! Os próximos passos recomendados estão na seção abaixo (preparação para SaaS/produção).
 
 ---
 

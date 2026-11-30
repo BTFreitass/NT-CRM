@@ -168,7 +168,11 @@ FilaDistribuicao, Campanha, Banner, Comunicado.)
   vencimento automático (`/api/cron/vencimentos` + `vercel.json`), WebhookEntrada + WebhookLog
   (`/api/webhooks/leads/[token]`), 2FA TOTP (RFC 6238 via `node:crypto` + códigos de recuperação),
   e IntegracaoConfig + IntegracaoLog (WhatsApp e Assinatura Eletrônica plugáveis com modo simulação).
-- Próxima: Fase 5. Ao concluir cada fase, atualizar também ESTADO-DO-PROJETO.md (visão do dono).
+- Fase 5 implementada em 30/11/2026: Portal do Cliente (`/cliente/*`), Boleto, EtapaObra,
+  ChamadoAssistencia (`/gestor/pos-venda/assistencia`), PesquisaSatisfacao + NPS
+  (`/gestor/pos-venda/pesquisas`), Relatórios + exportação CSV (`/gestor/relatorios` e
+  `/api/relatorios/exportar`), e AnaliseIA (`/gestor/ia` com suporte a `GEMINI_API_KEY` e fallback local).
+- Todas as 5 fases do roadmap concluídas.
 - Produção: Vercel (projeto nt-crm) + Supabase São Paulo. Deploy a cada merge no main.
 - Next 16 com Cache Components: leitura de sessão sempre via `auth()` de lib/auth.ts
   (marca a rota como dinâmica); páginas dos painéis ficam dentro do Suspense do layout.
