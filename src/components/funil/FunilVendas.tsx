@@ -57,7 +57,9 @@ export async function FunilVendas({ perfil, searchParams }: { perfil: Perfil; se
                   </div>
                 </div>
                 <span className="text-xs text-muted-foreground sm:text-right">
-                  {e.chave === "leads" ? "topo do funil" : `${e.daAnterior.toLocaleString("pt-BR")}% da etapa anterior · ${e.doTotal.toLocaleString("pt-BR")}% dos leads`}
+                  {e.chave === "leads"
+                    ? "topo do funil"
+                    : `${e.daAnterior <= 100 ? `${e.daAnterior.toLocaleString("pt-BR")}% da etapa anterior · ` : ""}${e.doTotal.toLocaleString("pt-BR")}% dos leads`}
                   {e.valor ? <span className="block text-foreground">{formatarMoeda(e.valor)}</span> : null}
                 </span>
               </li>
@@ -94,7 +96,7 @@ export async function FunilVendas({ perfil, searchParams }: { perfil: Perfil; se
                     <td className="py-1.5">{o.origem}</td>
                     <td className="py-1.5 text-right tabular-nums">{o.leads}</td>
                     <td className="py-1.5 text-right tabular-nums">{o.vendas}</td>
-                    <td className="py-1.5 text-right tabular-nums">{o.leads ? `${Math.round((o.vendas / o.leads) * 1000) / 10}%` : "—"}</td>
+                    <td className="py-1.5 text-right tabular-nums">{o.leads ? `${(Math.round((o.vendas / o.leads) * 1000) / 10).toLocaleString("pt-BR")}%` : "—"}</td>
                   </tr>
                 ))}
               </tbody>

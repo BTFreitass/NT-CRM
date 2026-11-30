@@ -186,6 +186,7 @@ export async function criarReserva(ctx: Contexto, dados: unknown) {
       if (d.leadId) {
         const lead = await tx.lead.findFirst({ where: { AND: [escopoLead(ctx), { id: d.leadId }] }, include: { pessoa: true } });
         if (!lead) throw new ErroNegocio("Lead não encontrado ou sem permissão.");
+        if (!lead.pessoa.cpf) throw new ErroNegocio("Preencha o CPF do cliente (aba Dados do lead) antes de reservar.");
         pessoaId = lead.pessoaId;
         leadId = lead.id;
         corretorId = corretorId ?? lead.corretorId;

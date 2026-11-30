@@ -11,8 +11,8 @@ test("corretor reserva uma unidade disponível pelo espelho e o gestor aprova", 
   await page.getByRole("link", { name: "Iniciar reserva" }).click();
 
   // Passo 1: cliente de um lead
-  await page.getByLabel("Buscar lead").fill("Isabela");
-  await page.getByRole("button", { name: /Isabela Prado/ }).click();
+  await page.getByLabel("Buscar lead").fill("Karina");
+  await page.getByRole("button", { name: /Karina Oliveira Dantas/ }).click();
   await page.getByRole("button", { name: "Avançar" }).click();
   // Passo 2: sem associados
   await page.getByRole("button", { name: "Avançar" }).click();
@@ -34,7 +34,7 @@ test("corretor reserva uma unidade disponível pelo espelho e o gestor aprova", 
   await g.waitForURL(/\/gestor$/);
   await g.goto(`/gestor/reservas/${id}`);
   await g.getByRole("button", { name: "Aprovar reserva" }).click();
-  await expect(g.getByText("Aprovada", { exact: true }).first()).toBeVisible();
+  await expect(g.getByText("✓ Aprovação do gestor")).toBeVisible();
   await ctx.close();
 
   // Corretor vê a unidade "em processo" no espelho

@@ -31,6 +31,8 @@ beforeAll(async () => {
       series: { create: series.map((s, ordem) => ({ ...s, ordem })) },
     },
   });
+  await prisma.pessoa.update({ where: { id: c.leads.lead1.pessoaId }, data: { cpf: "39053344705" } });
+  await prisma.pessoa.update({ where: { id: c.leads.lead2.pessoaId }, data: { cpf: "15350946056" } });
   await prisma.usuarioPerfil.createMany({ data: [c.usuarios.corretor1, c.usuarios.corretor2].map((x) => ({ usuarioId: x.id, perfil: "CORRETOR" as const })) });
   await prisma.workflowSituacao.createMany({
     data: [
@@ -69,6 +71,11 @@ describe("reservas", () => {
     expect((await unidade(u[0])).situacao).toBe("RESERVADA");
     const lead = await prisma.lead.findUniqueOrThrow({ where: { id: c.leads.lead1.id }, include: { situacao: true } });
     expect(lead.situacao.nome).toBe("Com reserva");
+  });
+
+  it("exige CPF do cliente do lead", async () => {
+    await prisma.pessoa.update({ where: { id: c.leads.lead3.pessoaId }, data: { cpf: null } });
+    await expect(criarReserva(c.ctx.gestorA, { unidadeId: u[2], leadId: c.leads.lead3.id, valorTotal: 200000, series })).rejects.toThrow("CPF");
   });
 
   it("não reserva unidade já reservada", async () => {

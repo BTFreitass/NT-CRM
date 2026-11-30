@@ -69,7 +69,7 @@ export async function FichaReserva({ perfil, id }: { perfil: Perfil; id: string 
               </h1>
               <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
                 <StatusBadge nome={r.situacao.nome} cor={r.situacao.cor} />
-                {r.aprovada ? <Badge className="bg-green-600 text-white">Aprovada</Badge> : r.ativa && <Badge variant="outline">Aguardando aprovação</Badge>}
+                {r.aprovada ? <Badge className="bg-green-600 text-white">✓ Aprovação do gestor</Badge> : r.ativa && <Badge variant="outline">Aguardando aprovação</Badge>}
                 {r.contratoAssinado && <Badge variant="secondary">Contrato assinado</Badge>}
                 <span className="font-semibold">{formatarMoeda(r.valorTotal)}</span>
                 {desconto !== 0 && <span className="text-xs text-muted-foreground">({desconto > 0 ? `${desconto.toLocaleString("pt-BR")}% de desconto` : "acima da tabela"})</span>}

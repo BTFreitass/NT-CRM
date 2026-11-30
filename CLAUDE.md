@@ -153,6 +153,11 @@ FilaDistribuicao, Campanha, Banner, Comunicado.)
 
 - Fase 1 concluída em 30/11/2026 (inclui, a pedido do dono, cadastro de usuários/imobiliárias,
   equipe da imobiliária e troca de senha, que eram da Fase 2).
+- Fase 2 concluída em 30/11/2026: tabelas de preço, pré-cadastro, reserva (lock + índice
+  único parcial), contratos por modelo, funil de vendas, documentos (Supabase Storage).
+  Workflow genérico: mover(ctx, "Lead" | "PreCadastro" | "Reserva", id, situacaoId), com
+  perfis permitidos e documentos obrigatórios por situação. Situações padrão em
+  src/modules/workflow/padroes.ts (o seed só cria as que faltam em bancos existentes).
 - Produção: Vercel (projeto nt-crm) + Supabase São Paulo. Deploy a cada merge no main.
 - Next 16 com Cache Components: leitura de sessão sempre via `auth()` de lib/auth.ts
   (marca a rota como dinâmica); páginas dos painéis ficam dentro do Suspense do layout.

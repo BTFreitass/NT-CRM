@@ -89,6 +89,7 @@ export function AssistenteReserva({
   function validarPasso(): string | null {
     if (passo === 0) {
       if (modoCliente === "lead" && !leadId) return "Escolha o lead do cliente.";
+      if (modoCliente === "lead" && leadSel && !leadSel.cpf) return "Este lead não tem CPF. Preencha o CPF na aba Dados do lead ou cadastre o cliente como novo.";
       if (modoCliente === "novo" && (!pessoa.nome.trim() || !pessoa.cpf.trim() || !pessoa.telefone.trim())) return "Preencha nome, CPF e telefone do cliente.";
       if (corretores && modoCliente === "novo" && !corretorId) return "Escolha o corretor responsável.";
     }

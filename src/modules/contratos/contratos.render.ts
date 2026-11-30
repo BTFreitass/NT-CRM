@@ -83,7 +83,7 @@ export function textoParaHtml(texto: string): string {
     if (paragrafo.length) html.push(`<p>${paragrafo.join("<br/>")}</p>`);
     paragrafo = [];
   };
-  const inline = (s: string) => s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/_(.+?)_/g, "<em>$1</em>");
+  const inline = (s: string) => s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
   for (const linha of linhas) {
     const l = linha.trimEnd();
     if (/^-\s+/.test(l)) {

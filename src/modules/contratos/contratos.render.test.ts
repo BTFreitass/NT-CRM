@@ -29,5 +29,6 @@ describe("modelo", () => {
     expect(html).toContain("&lt;script&gt;");
     expect(html).not.toContain("<script>");
     expect(html).toContain("<ul>\n<li>item 1</li>");
+    expect(textoParaHtml("______________")).toBe("<p>______________</p>");
   });
 });
