@@ -22,6 +22,7 @@ import { mensagensParaChat } from "@/modules/mensagens/mensagens.service";
 import { AcoesReserva } from "./AcoesReserva";
 import { ContratosReserva } from "./ContratosReserva";
 import { PosVenda } from "./PosVenda";
+import { AcoesPosVenda } from "./AcoesPosVenda";
 
 const TIPO_ASSOC = { CONJUGE: "Cônjuge", COMPOSITOR_RENDA: "Compositor de renda", COCOMPRADOR: "Co-comprador" };
 
@@ -53,6 +54,14 @@ export async function FichaReserva({ perfil, id }: { perfil: Perfil; id: string 
           <Clock />
           <AlertDescription>
             {horasRestantes < 0 ? `Reserva vencida em ${formatarDataHora(r.validadeAte)}. Prorrogue ou cancele.` : `Reserva vence em ${horasRestantes} hora(s) (${formatarDataHora(r.validadeAte)}) se não for aprovada.`}
+          </AlertDescription>
+        </Alert>
+      )}
+      {r.distratadaEm && (
+        <Alert variant="destructive">
+          <AlertTriangle />
+          <AlertDescription>
+            Venda distratada em {formatarData(r.distratadaEm)}: {r.motivoDistrato}. Devolvido {formatarMoeda(r.valorDevolvido)} · multa {formatarMoeda(r.multaDistrato)}.
           </AlertDescription>
         </Alert>
       )}
@@ -95,6 +104,7 @@ export async function FichaReserva({ perfil, id }: { perfil: Perfil; id: string 
             valorTotal={Number(r.valorTotal)}
             series={resumoSeries(parcelas)}
           />
+          <AcoesPosVenda perfil={perfil} id={r.id} vendida={r.situacao.finaliza && !r.distratadaEm} podeCeder={!r.distratadaEm && !r.situacao.cancela} />
         </CardContent>
       </Card>
 
@@ -174,6 +184,17 @@ export async function FichaReserva({ perfil, id }: { perfil: Perfil; id: string 
                   </p>
                 )}
                 {r.motivoCancelamento && <p className="text-destructive">Motivo do cancelamento: {r.motivoCancelamento}</p>}
+                {r.cessoes.length > 0 && (
+                  <div className="mt-2 border-t pt-2">
+                    <p className="text-xs text-muted-foreground">Cessões de direitos</p>
+                    {r.cessoes.map((c) => (
+                      <p key={c.id}>
+                        {formatarData(c.criadoEm)}: {c.de.nome} → {c.para.nome}
+                        {Number(c.taxa) > 0 && ` · taxa ${formatarMoeda(c.taxa)}`}
+                      </p>
+                    ))}
+                  </div>
+                )}
                 {r.observacoes && <p className="text-muted-foreground">{r.observacoes}</p>}
               </CardContent>
             </Card>
