@@ -1,5 +1,6 @@
 import type { NextAuthConfig } from "next-auth";
 import type { Perfil } from "@/generated/prisma/enums";
+import { segredoAuth } from "@/lib/auth-secret";
 
 /**
  * Configuração do Auth.js sem dependências de banco (usada também pelo proxy).
@@ -9,6 +10,7 @@ export const authConfig = {
   pages: { signIn: "/login" },
   session: { strategy: "jwt", maxAge: 60 * 60 * 12 },
   trustHost: true,
+  secret: segredoAuth(),
   providers: [],
   callbacks: {
     jwt({ token, user, trigger, session }) {
