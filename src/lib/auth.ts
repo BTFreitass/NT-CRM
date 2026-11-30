@@ -35,6 +35,7 @@ const nextAuth = NextAuth({
           perfis: u.perfis,
           imobiliariaId: u.imobiliariaId,
           correspondenteId: u.correspondenteId,
+          superAdmin: u.superAdmin,
         };
       },
     }),

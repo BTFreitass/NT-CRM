@@ -37,6 +37,7 @@ export async function loginAction(
     if (e instanceof AuthError) return falha("E-mail, senha ou código 2FA incorretos.");
     throw e;
   }
+  if (usuario.superAdmin) return { ok: true, data: { destino: "/super-admin" } };
   if (usuario.perfis.length === 0) return falha("Seu usuário ainda não tem nenhum perfil de acesso.");
   if (usuario.perfis.length > 1) return { ok: true, data: { destino: "/escolher-painel" } };
   const rota = PAINEIS[usuario.perfis[0]].rota;

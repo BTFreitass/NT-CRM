@@ -89,6 +89,12 @@ export function FormLogin({ voltar }: { voltar?: string }) {
           <Button type="submit" disabled={pendente}>
             {pendente && <Loader2 className="animate-spin" />} {pedir2fa ? "Confirmar e entrar" : "Entrar"}
           </Button>
+          <p className="text-center text-xs text-muted-foreground">
+            Quer usar o NT CRM na sua imobiliária?{" "}
+            <Link href="/cadastro" className="text-primary hover:underline">
+              Criar conta grátis
+            </Link>
+          </p>
         </form>
       </CardContent>
     </Card>
