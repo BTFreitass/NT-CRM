@@ -185,8 +185,32 @@ async function main() {
       console.log("Recriando os dados de demonstração (única vez).");
       await limpar();
     } else if (!process.argv.includes("--recriar")) {
-      for (const e of await prisma.empresa.findMany({ select: { id: true } })) await garantirPadroes(e.id);
-      console.log("Banco já tem dados: só conferi as situações e modelos padrão. Use --recriar para apagar e recriar (só em desenvolvimento).");
+      const empresasExistentes = await prisma.empresa.findMany({ select: { id: true }, orderBy: { criadoEm: "asc" } });
+      for (const e of empresasExistentes) await garantirPadroes(e.id);
+
+      // Garante a conta dedicada de Super-Admin mesmo em bancos que já possuem usuários reais
+      if (empresasExistentes[0]) {
+        const superExiste = await prisma.usuario.findUnique({ where: { email: "superadmin@ntcrm.com.br" } });
+        if (!superExiste) {
+          const hash = await bcrypt.hash(SENHA, 10);
+          await prisma.usuario.create({
+            data: {
+              empresaId: empresasExistentes[0].id,
+              nome: "Super Admin NT CRM",
+              email: "superadmin@ntcrm.com.br",
+              senhaHash: hash,
+              telefone: "79999999999",
+              superAdmin: true,
+              perfis: { create: { perfil: "GESTOR" } },
+            },
+          });
+          console.log("Conta superadmin@ntcrm.com.br criada (senha: %s).", SENHA);
+        } else if (!superExiste.superAdmin) {
+          await prisma.usuario.update({ where: { id: superExiste.id }, data: { superAdmin: true } });
+        }
+      }
+
+      console.log("Banco já tem dados: conferi padrões e conta Super-Admin.");
       return;
     } else {
       if (process.env.VERCEL_ENV === "production") throw new Error("--recriar não é permitido em produção.");
