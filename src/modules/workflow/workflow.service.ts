@@ -1,6 +1,6 @@
 import "server-only";
 import type { Processo } from "@/generated/prisma/enums";
-import { prisma } from "@/lib/prisma";
+import { prisma, type Tx } from "@/lib/prisma";
 import { ErroNegocio } from "@/lib/result";
 import { escopoLead, type Contexto } from "@/lib/scope";
 import { PAINEIS } from "@/lib/paineis";
@@ -104,36 +104,38 @@ export async function excluirSituacao(ctx: Contexto, id: string) {
  */
 export async function mover(ctx: Contexto, entidade: "Lead", id: string, situacaoId: string) {
   if (entidade !== "Lead") throw new ErroNegocio("Processo ainda não suportado.");
+  return prisma.$transaction((tx) => moverLeadNaTransacao(tx, ctx, id, situacaoId));
+}
 
-  return prisma.$transaction(async (tx) => {
-    const lead = await tx.lead.findFirst({
-      where: { AND: [escopoLead(ctx), { id }] },
-      include: { pessoa: true, situacao: true },
-    });
-    if (!lead) throw new ErroNegocio("Lead não encontrado ou sem permissão.");
-
-    const destino = await tx.workflowSituacao.findFirst({
-      where: { id: situacaoId, empresaId: ctx.empresaId, processo: "LEAD", ativa: true },
-    });
-    if (!destino) throw new ErroNegocio("Situação de destino inválida.");
-    if (destino.id === lead.situacaoId) return { lead, mudou: false };
-
-    const faltando = camposFaltando(lead as never, destino.camposObrigatorios);
-    if (faltando.length) throw new ErroNegocio(mensagemCamposFaltando(destino.nome, faltando));
-
-    const vencimentoEm = destino.prazoHoras ? new Date(Date.now() + destino.prazoHoras * 3_600_000) : null;
-    const atualizado = await tx.lead.update({ where: { id }, data: { situacaoId: destino.id, vencimentoEm } });
-    await registrarHistorico(tx, ctx, "Lead", id, "situacao", lead.situacao.nome, destino.nome);
-
-    if (lead.corretorId && lead.corretorId !== ctx.usuarioId) {
-      await notificar(tx, {
-        empresaId: ctx.empresaId,
-        usuarioId: lead.corretorId,
-        titulo: `Lead movido para ${destino.nome}`,
-        texto: `${lead.pessoa.nome} saiu de "${lead.situacao.nome}".`,
-        link: `${PAINEIS.CORRETOR.rota}/leads/${id}`,
-      });
-    }
-    return { lead: atualizado, mudou: true };
+/** Mesmo que mover(), mas dentro de uma transação já aberta. */
+export async function moverLeadNaTransacao(tx: Tx, ctx: Contexto, id: string, situacaoId: string) {
+  const lead = await tx.lead.findFirst({
+    where: { AND: [escopoLead(ctx), { id }] },
+    include: { pessoa: true, situacao: true },
   });
+  if (!lead) throw new ErroNegocio("Lead não encontrado ou sem permissão.");
+
+  const destino = await tx.workflowSituacao.findFirst({
+    where: { id: situacaoId, empresaId: ctx.empresaId, processo: "LEAD", ativa: true },
+  });
+  if (!destino) throw new ErroNegocio("Situação de destino inválida.");
+  if (destino.id === lead.situacaoId) return { lead, mudou: false };
+
+  const faltando = camposFaltando(lead as never, destino.camposObrigatorios);
+  if (faltando.length) throw new ErroNegocio(mensagemCamposFaltando(destino.nome, faltando));
+
+  const vencimentoEm = destino.prazoHoras ? new Date(Date.now() + destino.prazoHoras * 3_600_000) : null;
+  const atualizado = await tx.lead.update({ where: { id }, data: { situacaoId: destino.id, vencimentoEm } });
+  await registrarHistorico(tx, ctx, "Lead", id, "situacao", lead.situacao.nome, destino.nome);
+
+  if (lead.corretorId && lead.corretorId !== ctx.usuarioId) {
+    await notificar(tx, {
+      empresaId: ctx.empresaId,
+      usuarioId: lead.corretorId,
+      titulo: `Lead movido para ${destino.nome}`,
+      texto: `${lead.pessoa.nome} saiu de "${lead.situacao.nome}".`,
+      link: `${PAINEIS.CORRETOR.rota}/leads/${id}`,
+    });
+  }
+  return { lead: atualizado, mudou: true };
 }

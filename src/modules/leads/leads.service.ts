@@ -1,6 +1,20 @@
 import "server-only";
-import { prisma } from "@/lib/prisma";
-import { escopoLead, type Contexto } from "@/lib/scope";
+import type { Prisma, TipoInteracao } from "@/generated/prisma/client";
+import { prisma, type Tx } from "@/lib/prisma";
+import { ErroNegocio } from "@/lib/result";
+import { escopoLead, escopoUsuario, type Contexto } from "@/lib/scope";
+import { PAINEIS } from "@/lib/paineis";
+import { registrarDiferencas, registrarHistorico, listarHistorico } from "@/modules/historico/historico.service";
+import { notificar } from "@/modules/notificacoes/notificacoes.service";
+import { listarSituacoes, moverLeadNaTransacao } from "@/modules/workflow/workflow.service";
+import { opcoesEmpreendimentos } from "@/modules/empreendimentos/empreendimentos.service";
+import { calcularScore } from "./score";
+import { escolheCorretorAoCriar, podeCriarLead, podeTransferirLead } from "./leads.policy";
+import { dadosLeadSchema, filtroLeadsSchema, interacaoSchema, novoLeadSchema, type FiltroLeads } from "./leads.schema";
+
+export const POR_PAGINA = 25;
+
+// ───────────── Leitura ─────────────
 
 /** Busca um lead respeitando o escopo. Retorna null se não existir OU se o perfil não puder vê-lo. */
 export async function obterLead(ctx: Contexto, id: string) {
@@ -10,7 +24,7 @@ export async function obterLead(ctx: Contexto, id: string) {
       pessoa: true,
       situacao: true,
       empreendimento: { select: { id: true, nome: true } },
-      corretor: { select: { id: true, nome: true } },
+      corretor: { select: { id: true, nome: true, telefone: true } },
       imobiliaria: { select: { id: true, nomeFantasia: true } },
     },
   });
@@ -20,4 +34,315 @@ export async function obterLead(ctx: Contexto, id: string) {
 export async function idsLeadsVisiveis(ctx: Contexto) {
   const leads = await prisma.lead.findMany({ where: escopoLead(ctx), select: { id: true } });
   return leads.map((l) => l.id);
+}
+
+/** `where` da lista de leads: escopo + filtros. Também usado pelos contadores do dashboard. */
+export function whereLeads(ctx: Contexto, f: Partial<FiltroLeads>, agora = new Date()): Prisma.LeadWhereInput {
+  const and: Prisma.LeadWhereInput[] = [escopoLead(ctx)];
+  if (f.q) {
+    const digitos = f.q.replace(/\D/g, "");
+    and.push({
+      pessoa: {
+        OR: [
+          { nome: { contains: f.q, mode: "insensitive" } },
+          { email: { contains: f.q, mode: "insensitive" } },
+          ...(digitos.length >= 4 ? [{ telefone: { contains: digitos } }, { cpf: { contains: digitos } }] : []),
+        ],
+      },
+    });
+  }
+  if (f.situacao) and.push({ situacaoId: f.situacao });
+  if (f.empreendimento) and.push({ empreendimentoId: f.empreendimento });
+  if (f.origem) and.push({ origem: f.origem });
+  if (f.corretor) and.push({ corretorId: f.corretor });
+  if (f.grupo === "ativos") and.push({ situacao: { finaliza: false, cancela: false } });
+  if (f.grupo === "finalizados") and.push({ situacao: { finaliza: true } });
+  if (f.grupo === "perdidos") and.push({ situacao: { cancela: true } });
+  if (f.grupo === "novos") and.push({ criadoEm: { gte: new Date(agora.getTime() - 7 * 86_400_000) }, situacao: { finaliza: false, cancela: false } });
+  return { AND: and };
+}
+
+export async function listarLeads(ctx: Contexto, filtroBruto: unknown) {
+  const f = filtroLeadsSchema.parse(filtroBruto);
+  const where = whereLeads(ctx, f);
+  const [itens, total] = await Promise.all([
+    prisma.lead.findMany({
+      where,
+      include: {
+        pessoa: { select: { nome: true, telefone: true, email: true, cpf: true } },
+        situacao: { select: { nome: true, cor: true } },
+        empreendimento: { select: { nome: true } },
+        corretor: { select: { nome: true } },
+        imobiliaria: { select: { nomeFantasia: true } },
+      },
+      orderBy: { criadoEm: "desc" },
+      skip: (f.pagina - 1) * POR_PAGINA,
+      take: POR_PAGINA,
+    }),
+    prisma.lead.count({ where }),
+  ]);
+  return { itens, total, pagina: f.pagina, porPagina: POR_PAGINA, filtro: f };
+}
+
+/** Opções para filtros e formulários. */
+export async function opcoesLeads(ctx: Contexto) {
+  const [situacoes, empreendimentos, origens, corretores] = await Promise.all([
+    listarSituacoes(ctx, "LEAD"),
+    opcoesEmpreendimentos(ctx),
+    prisma.lead.findMany({ where: escopoLead(ctx), distinct: ["origem"], select: { origem: true }, orderBy: { origem: "asc" } }),
+    listarCorretores(ctx),
+  ]);
+  return { situacoes, empreendimentos, origens: origens.map((o) => o.origem), corretores };
+}
+
+/** Corretores ativos que o perfil enxerga (transferência, filtro, responsável). */
+export async function listarCorretores(ctx: Contexto) {
+  return prisma.usuario.findMany({
+    where: { ...escopoUsuario(ctx), ativo: true, perfis: { some: { perfil: "CORRETOR" } } },
+    select: { id: true, nome: true, imobiliariaId: true },
+    orderBy: { nome: "asc" },
+  });
+}
+
+/** Quadro kanban: situações ativas e os leads de cada uma (até 100 por coluna). */
+export async function quadroKanban(ctx: Contexto, filtroBruto: unknown) {
+  const f = filtroLeadsSchema.parse(filtroBruto);
+  const situacoes = await listarSituacoes(ctx, "LEAD");
+  const base = whereLeads(ctx, { ...f, situacao: undefined, grupo: undefined });
+  const colunas = await Promise.all(
+    situacoes.map(async (s) => {
+      const where: Prisma.LeadWhereInput = { AND: [base, { situacaoId: s.id }] };
+      const [leads, total] = await Promise.all([
+        prisma.lead.findMany({
+          where,
+          include: {
+            pessoa: { select: { nome: true, telefone: true } },
+            corretor: { select: { nome: true } },
+            empreendimento: { select: { nome: true } },
+          },
+          orderBy: { atualizadoEm: "desc" },
+          take: 100,
+        }),
+        prisma.lead.count({ where }),
+      ]);
+      return { situacao: s, leads, total };
+    }),
+  );
+  return { colunas, filtro: f };
+}
+
+export async function fichaLead(ctx: Contexto, id: string) {
+  const lead = await obterLead(ctx, id);
+  if (!lead) return null;
+  const [interacoes, tarefas, historico, opcoes] = await Promise.all([
+    prisma.interacao.findMany({ where: { leadId: id, empresaId: ctx.empresaId }, include: { usuario: { select: { nome: true } } }, orderBy: { criadoEm: "desc" } }),
+    prisma.tarefa.findMany({ where: { leadId: id, empresaId: ctx.empresaId }, include: { responsavel: { select: { nome: true } } }, orderBy: [{ concluida: "asc" }, { dataHora: "asc" }] }),
+    listarHistorico(ctx, "Lead", id),
+    opcoesLeads(ctx),
+  ]);
+  return { lead, interacoes, tarefas, historico, opcoes };
+}
+
+/** Procura pessoa já cadastrada na empresa por CPF, telefone ou e-mail. */
+async function acharPessoa(tx: Tx | typeof prisma, empresaId: string, d: { cpf?: string | null; telefone?: string | null; email?: string | null }) {
+  const ou: Prisma.PessoaWhereInput[] = [];
+  if (d.cpf) ou.push({ cpf: d.cpf });
+  if (d.telefone) ou.push({ telefone: d.telefone });
+  if (d.email) ou.push({ email: { equals: d.email, mode: "insensitive" } });
+  if (!ou.length) return null;
+  return tx.pessoa.findFirst({ where: { empresaId, OR: ou }, orderBy: { criadoEm: "asc" } });
+}
+
+/** Aviso de duplicidade enquanto o usuário digita (não revela dados de leads de outros corretores). */
+export async function verificarDuplicidade(ctx: Contexto, d: { cpf?: string; telefone?: string; email?: string }) {
+  const p = await acharPessoa(prisma, ctx.empresaId, {
+    cpf: d.cpf?.replace(/\D/g, "") || null,
+    telefone: d.telefone?.replace(/\D/g, "") || null,
+    email: d.email?.trim() || null,
+  });
+  return p ? { existe: true, mensagem: "Já existe uma pessoa com estes dados. O cadastro será reaproveitado ao salvar." } : { existe: false, mensagem: "" };
+}
+
+// ───────────── Escrita ─────────────
+
+export async function recalcularScore(tx: Tx, leadId: string) {
+  const lead = await tx.lead.findUniqueOrThrow({ where: { id: leadId }, include: { pessoa: true, interacoes: { select: { criadoEm: true, tipo: true } } } });
+  const score = calcularScore({ ...lead.pessoa, empreendimentoId: lead.empreendimentoId, interacoes: lead.interacoes });
+  if (score !== lead.score) await tx.lead.update({ where: { id: leadId }, data: { score } });
+  return score;
+}
+
+export async function criarLead(ctx: Contexto, dados: unknown) {
+  if (!podeCriarLead(ctx)) throw new ErroNegocio("Seu perfil não cadastra leads.");
+  const d = novoLeadSchema.parse(dados);
+
+  const emps = await opcoesEmpreendimentos(ctx);
+  if (!emps.some((e) => e.id === d.empreendimentoId)) throw new ErroNegocio("Empreendimento inválido.");
+
+  let corretorId: string | null = ctx.perfil === "CORRETOR" ? ctx.usuarioId : null;
+  let imobiliariaId: string | null = ctx.perfil === "CORRETOR" ? ctx.imobiliariaId : ctx.perfil === "IMOBILIARIA" ? ctx.imobiliariaId : null;
+  if (escolheCorretorAoCriar(ctx) && d.corretorId) {
+    const corretor = (await listarCorretores(ctx)).find((c) => c.id === d.corretorId);
+    if (!corretor) throw new ErroNegocio("Corretor inválido.");
+    corretorId = corretor.id;
+    imobiliariaId = corretor.imobiliariaId;
+  }
+  if (ctx.perfil === "IMOBILIARIA" && !corretorId) throw new ErroNegocio("Escolha o corretor responsável.");
+
+  const [primeira] = await listarSituacoes(ctx, "LEAD");
+  if (!primeira) throw new ErroNegocio("Configure as situações de lead no workflow antes.");
+
+  return prisma.$transaction(async (tx) => {
+    const dadosPessoa = {
+      nome: d.nome,
+      email: d.email ?? null,
+      telefone: d.telefone,
+      cpf: d.cpf ?? null,
+      rendaFamiliar: d.rendaFamiliar ?? null,
+      estadoCivil: d.estadoCivil ?? null,
+      profissao: d.profissao ?? null,
+      nascimento: d.nascimento ?? null,
+      cep: d.cep ?? null,
+      endereco: d.endereco ?? null,
+      numero: d.numero ?? null,
+      bairro: d.bairro ?? null,
+      cidade: d.cidade ?? null,
+      uf: d.uf ?? null,
+    };
+    let pessoa = await acharPessoa(tx, ctx.empresaId, d);
+    const reaproveitada = !!pessoa;
+    if (pessoa) {
+      // Completa só o que estava vazio; não sobrescreve dados existentes.
+      const completar = Object.fromEntries(Object.entries(dadosPessoa).filter(([k, v]) => v !== null && (pessoa as Record<string, unknown>)[k] == null));
+      if (completar.cpf) {
+        const cpfEmUso = await tx.pessoa.findFirst({ where: { empresaId: ctx.empresaId, cpf: completar.cpf as string, NOT: { id: pessoa.id } } });
+        if (cpfEmUso) delete completar.cpf;
+      }
+      if (Object.keys(completar).length) pessoa = await tx.pessoa.update({ where: { id: pessoa.id }, data: completar });
+    } else {
+      pessoa = await tx.pessoa.create({ data: { ...dadosPessoa, empresaId: ctx.empresaId } });
+    }
+
+    const lead = await tx.lead.create({
+      data: {
+        empresaId: ctx.empresaId,
+        pessoaId: pessoa.id,
+        empreendimentoId: d.empreendimentoId,
+        corretorId,
+        imobiliariaId,
+        situacaoId: primeira.id,
+        origem: d.origem,
+        midia: d.midia ?? null,
+        pdv: d.pdv ?? null,
+        tags: d.tags,
+        vencimentoEm: primeira.prazoHoras ? new Date(Date.now() + primeira.prazoHoras * 3_600_000) : null,
+      },
+    });
+    await recalcularScore(tx, lead.id);
+    await registrarHistorico(tx, ctx, "Lead", lead.id, "criado", null, primeira.nome);
+    if (corretorId && corretorId !== ctx.usuarioId) {
+      await notificar(tx, {
+        empresaId: ctx.empresaId,
+        usuarioId: corretorId,
+        titulo: "Novo lead para você",
+        texto: `${pessoa.nome} (${d.origem}).`,
+        link: `${PAINEIS.CORRETOR.rota}/leads/${lead.id}`,
+      });
+    }
+    return { id: lead.id, pessoaReaproveitada: reaproveitada };
+  });
+}
+
+async function leadNoEscopo(tx: Tx, ctx: Contexto, id: string) {
+  const lead = await tx.lead.findFirst({ where: { AND: [escopoLead(ctx), { id }] }, include: { pessoa: true } });
+  if (!lead) throw new ErroNegocio("Lead não encontrado ou sem permissão.");
+  return lead;
+}
+
+export async function atualizarDadosLead(ctx: Contexto, id: string, dados: unknown) {
+  const d = dadosLeadSchema.parse(dados);
+  if (d.empreendimentoId) {
+    const emps = await opcoesEmpreendimentos(ctx);
+    if (!emps.some((e) => e.id === d.empreendimentoId)) throw new ErroNegocio("Empreendimento inválido.");
+  }
+  return prisma.$transaction(async (tx) => {
+    const lead = await leadNoEscopo(tx, ctx, id);
+    const novaPessoa = {
+      nome: d.nome,
+      email: d.email ?? null,
+      telefone: d.telefone,
+      cpf: d.cpf ?? null,
+      rendaFamiliar: d.rendaFamiliar ?? null,
+      estadoCivil: d.estadoCivil ?? null,
+      profissao: d.profissao ?? null,
+      nascimento: d.nascimento ?? null,
+      cep: d.cep ?? null,
+      endereco: d.endereco ?? null,
+      numero: d.numero ?? null,
+      bairro: d.bairro ?? null,
+      cidade: d.cidade ?? null,
+      uf: d.uf ?? null,
+    };
+    if (novaPessoa.cpf && novaPessoa.cpf !== lead.pessoa.cpf) {
+      const emUso = await tx.pessoa.findFirst({ where: { empresaId: ctx.empresaId, cpf: novaPessoa.cpf, NOT: { id: lead.pessoaId } } });
+      if (emUso) throw new ErroNegocio("Este CPF já pertence a outra pessoa cadastrada.");
+    }
+    await registrarDiferencas(tx, ctx, "Lead", id, lead.pessoa, novaPessoa);
+    await tx.pessoa.update({ where: { id: lead.pessoaId }, data: novaPessoa });
+
+    const novoLead = { empreendimentoId: d.empreendimentoId ?? null, origem: d.origem, midia: d.midia ?? null, pdv: d.pdv ?? null, tags: d.tags };
+    await registrarDiferencas(tx, ctx, "Lead", id, { ...lead, tags: lead.tags.join(", ") }, { ...novoLead, tags: novoLead.tags.join(", ") });
+    await tx.lead.update({ where: { id }, data: novoLead });
+    await recalcularScore(tx, id);
+  });
+}
+
+export async function registrarInteracao(ctx: Contexto, leadId: string, dados: unknown) {
+  const d = interacaoSchema.parse(dados);
+  return prisma.$transaction(async (tx) => {
+    await leadNoEscopo(tx, ctx, leadId);
+    const i = await tx.interacao.create({
+      data: { empresaId: ctx.empresaId, leadId, tipo: d.tipo as TipoInteracao, texto: d.texto, anexoUrl: d.anexoUrl ?? null, usuarioId: ctx.usuarioId },
+    });
+    await tx.lead.update({ where: { id: leadId }, data: { atualizadoEm: new Date() } });
+    await recalcularScore(tx, leadId);
+    return i;
+  });
+}
+
+export async function transferirLead(ctx: Contexto, id: string, corretorId: string) {
+  if (!podeTransferirLead(ctx)) throw new ErroNegocio("Somente gestor ou imobiliária transferem leads.");
+  const corretor = (await listarCorretores(ctx)).find((c) => c.id === corretorId);
+  if (!corretor) throw new ErroNegocio("Corretor inválido.");
+  return prisma.$transaction(async (tx) => {
+    const lead = await tx.lead.findFirst({ where: { AND: [escopoLead(ctx), { id }] }, include: { corretor: true, pessoa: true } });
+    if (!lead) throw new ErroNegocio("Lead não encontrado ou sem permissão.");
+    if (lead.corretorId === corretorId) return;
+    await tx.lead.update({ where: { id }, data: { corretorId, imobiliariaId: corretor.imobiliariaId } });
+    await registrarHistorico(tx, ctx, "Lead", id, "corretor", lead.corretor?.nome ?? null, corretor.nome);
+    await notificar(tx, {
+      empresaId: ctx.empresaId,
+      usuarioId: corretorId,
+      titulo: "Lead transferido para você",
+      texto: lead.pessoa.nome,
+      link: `${PAINEIS.CORRETOR.rota}/leads/${id}`,
+    });
+  });
+}
+
+/** Marca como perdido: grava o motivo e move para a primeira situação que "cancela". */
+export async function marcarPerdido(ctx: Contexto, id: string, motivo: string) {
+  const m = motivo.trim();
+  if (m.length < 3) throw new ErroNegocio("Informe o motivo da perda.");
+  const perdido = await prisma.workflowSituacao.findFirst({
+    where: { empresaId: ctx.empresaId, processo: "LEAD", cancela: true, ativa: true },
+    orderBy: { ordem: "asc" },
+  });
+  if (!perdido) throw new ErroNegocio("Não existe situação de perda configurada no workflow.");
+  return prisma.$transaction(async (tx) => {
+    const lead = await leadNoEscopo(tx, ctx, id);
+    await tx.lead.update({ where: { id }, data: { motivoPerda: m } });
+    await registrarHistorico(tx, ctx, "Lead", id, "motivoPerda", lead.motivoPerda, m);
+    await moverLeadNaTransacao(tx, ctx, id, perdido.id);
+  });
 }

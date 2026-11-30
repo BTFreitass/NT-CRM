@@ -46,3 +46,8 @@ export function dataHoraSP(dia: string, hora: string): Date {
 export function horaSP(d: Date): string {
   return new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
 }
+
+/** Momento atual em ms (helper para componentes de servidor). */
+export function agoraMs(): number {
+  return Date.now();
+}
