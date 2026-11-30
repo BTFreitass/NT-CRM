@@ -204,24 +204,48 @@ export default async function Home() {
         </section>
       </main>
 
-      {/* Rodapé */}
-      <footer className="border-t py-8 px-4 text-xs text-muted-foreground">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+      {/* Rodapé estilo NT Labs */}
+      <footer
+        className="border-t border-zinc-800 bg-[#0b0c10] text-zinc-400"
+        style={{
+          backgroundImage: "radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px)",
+          backgroundSize: "24px 24px",
+        }}
+      >
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm">
+          <a
+            href="https://ntlabs.dev.br"
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-2.5 transition-opacity hover:opacity-90"
+          >
             <Logo compacto />
-            <span>© {new Date().getFullYear()} NT CRM · Gestão Imobiliária</span>
-          </div>
-          <div className="flex flex-wrap gap-4">
-            <Link href="/termos" className="hover:text-foreground hover:underline">
+            <span className="font-bold tracking-tight text-white">NT Labs</span>
+          </a>
+
+          <p className="text-center text-xs text-zinc-400 sm:text-sm">
+            © {new Date().getFullYear()} NT Labs · Desenvolvido por{" "}
+            <a
+              href="https://ntlabs.dev.br"
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-white underline underline-offset-4 hover:text-primary"
+            >
+              Bruno Freitas
+            </a>
+          </p>
+
+          <div className="flex flex-wrap gap-4 text-xs">
+            <Link href="/termos" className="hover:text-white hover:underline">
               Termos de Uso
             </Link>
-            <Link href="/privacidade" className="hover:text-foreground hover:underline">
-              Política de Privacidade (LGPD)
+            <Link href="/privacidade" className="hover:text-white hover:underline">
+              Privacidade (LGPD)
             </Link>
-            <Link href="/login" className="hover:text-foreground hover:underline">
+            <Link href="/login" className="hover:text-white hover:underline">
               Entrar
             </Link>
-            <Link href="/cadastro" className="hover:text-foreground hover:underline">
+            <Link href="/cadastro" className="hover:text-white hover:underline">
               Criar conta
             </Link>
           </div>
