@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { auth } from "@/lib/auth";
-import { PAINEIS } from "@/lib/paineis";
+import { PAINEIS, perfisAcessiveis } from "@/lib/paineis";
 import { escolherPainelAction, sairAction } from "@/app/actions/shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -14,7 +14,7 @@ export default async function EscolherPainelPage({ searchParams }: PageProps<"/e
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
   const { negado } = await searchParams;
-  const perfis = session.user.perfis;
+  const perfis = perfisAcessiveis(session.user.perfis);
 
   return (
     <Card>

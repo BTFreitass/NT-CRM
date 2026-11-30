@@ -5,16 +5,20 @@ import { TopMenu } from "@/components/shared/TopMenu";
 import { BuscaGlobal } from "@/components/shared/BuscaGlobal";
 import { SinoNotificacoes } from "@/components/shared/SinoNotificacoes";
 import { MenuUsuario } from "@/components/shared/MenuUsuario";
-import { PAINEIS, menuDoPainel } from "@/lib/paineis";
+import { SeletorPainel } from "@/components/shared/SeletorPainel";
+import { PAINEIS, menuDoPainel, perfisAcessiveis } from "@/lib/paineis";
 import { exigirContexto } from "@/lib/auth";
 import { listarNotificacoes } from "@/modules/notificacoes/notificacoes.service";
 import { auth } from "@/lib/auth";
+import { escolherPainelAction } from "@/app/actions/shell";
 
 /** Moldura comum dos 6 painéis: menu superior, busca, notificações e avatar. */
 export async function AppShell({ perfil, children }: { perfil: Perfil; children: React.ReactNode }) {
   const ctx = await exigirContexto(perfil);
   const [session, notificacoes] = await Promise.all([auth(), listarNotificacoes(ctx)]);
-  const perfis = session?.user.perfis ?? [perfil];
+  const perfisUsuario = session?.user.perfis ?? [perfil];
+  const ehAdmin = perfisUsuario.includes("GESTOR");
+  const perfis = perfisAcessiveis(perfisUsuario);
   const painel = PAINEIS[perfil];
 
   return (
@@ -25,9 +29,7 @@ export async function AppShell({ perfil, children }: { perfil: Perfil; children:
             <Logo className="hidden sm:inline-flex" />
             <Logo compacto className="sm:hidden" />
           </Link>
-          <span className="hidden rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary md:inline">
-            {painel.nome}
-          </span>
+          <SeletorPainel perfilAtual={perfil} perfisDisponiveis={perfis} ehAdmin={ehAdmin} />
           <TopMenu itens={menuDoPainel(perfil)} />
           <div className="ml-auto flex items-center gap-1">
             <BuscaGlobal perfil={perfil} />
@@ -47,6 +49,20 @@ export async function AppShell({ perfil, children }: { perfil: Perfil; children:
           </div>
         </div>
       </header>
+      {ehAdmin && perfil !== "GESTOR" && (
+        <div className="no-print border-b bg-primary/5">
+          <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2 px-4 py-1.5 text-xs">
+            <span className="text-muted-foreground">
+              Modo administrador: visualizando o painel <strong className="text-foreground">{painel.nome}</strong>.
+            </span>
+            <form action={escolherPainelAction.bind(null, "GESTOR")}>
+              <button type="submit" className="font-medium text-primary hover:underline">
+                Voltar ao painel Gestor →
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
       <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6">{children}</main>
     </div>
   );

@@ -8,9 +8,20 @@ import { calcularPercentualObra, gerarLinhaDigitavelSimulada, statusEfetivoBolet
 export async function obterPessoaIdDoCliente(ctx: Contexto): Promise<string | null> {
   const u = await prisma.usuario.findUnique({
     where: { id: ctx.usuarioId },
-    select: { pessoaId: true },
+    select: { pessoaId: true, perfis: { select: { perfil: true } } },
   });
-  return u?.pessoaId ?? null;
+  if (u?.pessoaId) return u.pessoaId;
+
+  // Se for um GESTOR visualizando o Portal do Cliente pelo seletor de painéis, mostra o primeiro comprador da empresa.
+  if (u?.perfis.some((p) => p.perfil === "GESTOR")) {
+    const r = await prisma.reserva.findFirst({
+      where: { empresaId: ctx.empresaId, situacao: { cancela: false } },
+      select: { pessoaId: true },
+      orderBy: [{ situacao: { finaliza: "desc" } }, { criadoEm: "asc" }],
+    });
+    return r?.pessoaId ?? null;
+  }
+  return null;
 }
 
 /** Dados completos do Portal do Cliente (unidades, contratos, documentos, boletos, obra, chamados e pesquisas). */

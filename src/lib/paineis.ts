@@ -1,5 +1,12 @@
 import type { Perfil } from "@/generated/prisma/enums";
 
+export const TODOS_OS_PERFIS: Perfil[] = ["GESTOR", "IMOBILIARIA", "CORRETOR", "CORRESPONDENTE", "PDV", "CLIENTE"];
+
+/** Perfis que o usuário pode abrir. GESTOR (administrador) acessa todos os 6 painéis. */
+export function perfisAcessiveis(perfis: Perfil[]): Perfil[] {
+  return perfis.includes("GESTOR") ? TODOS_OS_PERFIS : perfis;
+}
+
 /** Rota base e nome de cada painel. */
 export const PAINEIS: Record<Perfil, { rota: string; nome: string; descricao: string }> = {
   GESTOR: { rota: "/gestor", nome: "Gestor", descricao: "Administração, cadastros e relatórios" },

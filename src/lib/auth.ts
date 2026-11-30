@@ -6,6 +6,7 @@ import { connection } from "next/server";
 import { z } from "zod";
 import { authConfig } from "@/auth.config";
 import type { Perfil } from "@/generated/prisma/enums";
+import { prisma } from "@/lib/prisma";
 import { verificarCredenciais } from "@/modules/auth/auth.service";
 import { PAINEIS } from "@/lib/paineis";
 import type { Contexto } from "@/lib/scope";
@@ -54,18 +55,43 @@ export async function auth() {
 /**
  * Garante sessão com o perfil exigido e devolve o Contexto para os services.
  * Sem sessão → /login. Sem o perfil → /escolher-painel.
+ * Usuários com perfil GESTOR (administrador) podem acessar qualquer um dos 6 painéis.
  */
 export async function exigirContexto(perfil: Perfil): Promise<Contexto & { nome: string; email: string }> {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
   const u = session.user;
-  if (!u.perfis.includes(perfil)) redirect("/escolher-painel");
+  const ehAdmin = u.perfis.includes("GESTOR");
+  if (!u.perfis.includes(perfil) && !ehAdmin) redirect("/escolher-painel");
+
+  let imobiliariaId = u.imobiliariaId;
+  let correspondenteId = u.correspondenteId;
+
+  // Quando o administrador visualiza o painel de Imobiliária ou Correspondente sem vínculo próprio,
+  // assume a primeira imobiliária/correspondente ativa da empresa para pré-visualização real.
+  if (ehAdmin && perfil === "IMOBILIARIA" && !imobiliariaId) {
+    const imob = await prisma.imobiliaria.findFirst({
+      where: { empresaId: u.empresaId, ativa: true },
+      select: { id: true },
+      orderBy: { criadoEm: "asc" },
+    });
+    imobiliariaId = imob?.id ?? null;
+  }
+  if (ehAdmin && perfil === "CORRESPONDENTE" && !correspondenteId) {
+    const corr = await prisma.correspondente.findFirst({
+      where: { empresaId: u.empresaId, ativo: true },
+      select: { id: true },
+      orderBy: { criadoEm: "asc" },
+    });
+    correspondenteId = corr?.id ?? null;
+  }
+
   return {
     usuarioId: u.id,
     empresaId: u.empresaId,
     perfil,
-    imobiliariaId: u.imobiliariaId,
-    correspondenteId: u.correspondenteId,
+    imobiliariaId,
+    correspondenteId,
     nome: u.name,
     email: u.email,
   };
