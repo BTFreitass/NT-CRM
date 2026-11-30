@@ -91,6 +91,9 @@ export async function fichaReserva(ctx: Contexto, id: string) {
       associados: { include: { pessoa: true } },
       parcelas: { orderBy: [{ vencimento: "asc" }, { numero: "asc" }] },
       contratos: { orderBy: { criadoEm: "desc" } },
+      repasse: { select: { id: true, valorFinanciado: true, situacao: { select: { nome: true, cor: true } } } },
+      comissoes: { select: { id: true, beneficiario: true, valor: true, situacao: { select: { nome: true, cor: true } } }, orderBy: { beneficiario: "asc" } },
+      cessoes: { include: { de: { select: { nome: true } }, para: { select: { nome: true } } }, orderBy: { criadoEm: "desc" } },
     },
   });
   if (!r) return null;

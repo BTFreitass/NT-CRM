@@ -21,6 +21,7 @@ import { Chat } from "@/components/shared/Chat";
 import { mensagensParaChat } from "@/modules/mensagens/mensagens.service";
 import { AcoesReserva } from "./AcoesReserva";
 import { ContratosReserva } from "./ContratosReserva";
+import { PosVenda } from "./PosVenda";
 
 const TIPO_ASSOC = { CONJUGE: "Cônjuge", COMPOSITOR_RENDA: "Compositor de renda", COCOMPRADOR: "Co-comprador" };
 
@@ -109,6 +110,16 @@ export async function FichaReserva({ perfil, id }: { perfil: Perfil; id: string 
 
         <TabsContent value="informacoes">
           <div className="grid gap-4 lg:grid-cols-2">
+            <div className="lg:col-span-2 empty:hidden">
+              <PosVenda
+                perfil={perfil}
+                base={base}
+                reservaId={r.id}
+                vendida={r.situacao.finaliza && !r.distratadaEm}
+                repasse={r.repasse ? { ...r.repasse, valorFinanciado: Number(r.repasse.valorFinanciado) } : null}
+                comissoes={r.comissoes.map((c) => ({ ...c, valor: Number(c.valor) }))}
+              />
+            </div>
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Cliente</CardTitle>

@@ -633,6 +633,10 @@ model Reserva {
   /// true enquanto a reserva prende a unidade (não vendida nem cancelada)
   ativa                 Boolean   @default(true)
   motivoCancelamento    String?
+  distratadaEm          DateTime?
+  motivoDistrato        String?
+  valorDevolvido        Decimal?  @db.Decimal(14, 2)
+  multaDistrato         Decimal?  @db.Decimal(14, 2)
   observacoes           String?
   criadoEm              DateTime  @default(now())
   atualizadoEm          DateTime  @updatedAt
