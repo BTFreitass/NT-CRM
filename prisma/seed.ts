@@ -10,6 +10,8 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type SituacaoUnidade, type TipoInteracao } from "../src/generated/prisma/client";
 import { calcularScore } from "../src/modules/leads/score";
 import { urlBanco } from "../src/lib/db-url";
+import { MODELO_CONTRATO_PADRAO, PADROES } from "../src/modules/workflow/padroes";
+import { gerarParcelas, type Serie } from "../src/modules/reservas/condicao";
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: urlBanco("migracao") }) });
 
@@ -22,21 +24,6 @@ const dias = (n: number, hora = 10, minuto = 0) => {
   return d;
 };
 
-export const SITUACOES_LEAD: { nome: string; cor: string; prazoHoras?: number; finaliza?: boolean; cancela?: boolean; campos?: string[] }[] = [
-  { nome: "Novo", cor: "#0ea5e9", prazoHoras: 2 },
-  { nome: "Atendimento IA", cor: "#8b5cf6", prazoHoras: 24 },
-  { nome: "Aguardando corretor", cor: "#f59e0b", prazoHoras: 4 },
-  { nome: "Tentativa de contato 1", cor: "#fb923c", prazoHoras: 24 },
-  { nome: "Tentativa de contato 2", cor: "#f97316", prazoHoras: 24 },
-  { nome: "Em atendimento", cor: "#3b82f6", prazoHoras: 72 },
-  { nome: "Visita agendada", cor: "#6366f1", prazoHoras: 168, campos: ["telefone"] },
-  { nome: "Visita realizada", cor: "#14b8a6", prazoHoras: 72 },
-  { nome: "Visita cancelada", cor: "#94a3b8" },
-  { nome: "Pré-cadastro", cor: "#06b6d4", campos: ["cpf", "rendaFamiliar"] },
-  { nome: "Com reserva", cor: "#eab308" },
-  { nome: "Venda realizada", cor: "#16a34a", finaliza: true },
-  { nome: "Perdido", cor: "#dc2626", cancela: true, campos: ["motivoPerda"] },
-];
 
 const LEADS: {
   nome: string;
@@ -80,6 +67,15 @@ const LEADS: {
 async function limpar() {
   // Ordem respeita as chaves estrangeiras.
   await prisma.$transaction([
+    prisma.contrato.deleteMany(),
+    prisma.modeloContrato.deleteMany(),
+    prisma.reservaParcela.deleteMany(),
+    prisma.reservaAssociado.deleteMany(),
+    prisma.reserva.deleteMany(),
+    prisma.preCadastro.deleteMany(),
+    prisma.tabelaPrecoItem.deleteMany(),
+    prisma.tabelaPrecoSerie.deleteMany(),
+    prisma.tabelaPreco.deleteMany(),
     prisma.historico.deleteMany(),
     prisma.notificacao.deleteMany(),
     prisma.mensagem.deleteMany(),
@@ -104,11 +100,45 @@ async function limpar() {
   ]);
 }
 
+/** Cria as situações padrão que faltarem (por processo) e o modelo de contrato padrão. Idempotente. */
+async function garantirPadroes(empresaId: string) {
+  const mapas: Record<string, Map<string, string>> = {};
+  for (const [processo, lista] of Object.entries(PADROES) as [keyof typeof PADROES, (typeof PADROES)[keyof typeof PADROES]][]) {
+    const existentes = await prisma.workflowSituacao.findMany({ where: { empresaId, processo } });
+    if (existentes.length === 0) {
+      for (const [i, s] of lista.entries()) {
+        await prisma.workflowSituacao.create({
+          data: {
+            empresaId,
+            processo,
+            nome: s.nome,
+            cor: s.cor,
+            ordem: i,
+            prazoHoras: s.prazoHoras,
+            finaliza: s.finaliza ?? false,
+            cancela: s.cancela ?? false,
+            camposObrigatorios: s.campos ?? [],
+            documentosObrigatorios: s.documentos ?? [],
+            perfisPermitidos: s.perfis ?? [],
+          },
+        });
+      }
+    }
+    const todas = await prisma.workflowSituacao.findMany({ where: { empresaId, processo } });
+    mapas[processo] = new Map(todas.map((s) => [s.nome, s.id]));
+  }
+  if ((await prisma.modeloContrato.count({ where: { empresaId } })) === 0) {
+    await prisma.modeloContrato.create({ data: { empresaId, nome: "Proposta e reserva de compra (padrão)", conteudo: MODELO_CONTRATO_PADRAO } });
+  }
+  return mapas;
+}
+
 async function main() {
   const existentes = await prisma.empresa.count();
   if (existentes > 0) {
     if (!process.argv.includes("--recriar")) {
-      console.log("Banco já tem dados: seed ignorado. Use --recriar para apagar e recriar (só em desenvolvimento).");
+      for (const e of await prisma.empresa.findMany({ select: { id: true } })) await garantirPadroes(e.id);
+      console.log("Banco já tem dados: só conferi as situações e modelos padrão. Use --recriar para apagar e recriar (só em desenvolvimento).");
       return;
     }
     if (process.env.VERCEL_ENV === "production") throw new Error("--recriar não é permitido em produção.");
@@ -122,24 +152,9 @@ async function main() {
   });
   const E = empresa.id;
 
-  // ── Situações de lead ──
-  const situacoes = new Map<string, string>();
-  for (const [i, s] of SITUACOES_LEAD.entries()) {
-    const criada = await prisma.workflowSituacao.create({
-      data: {
-        empresaId: E,
-        processo: "LEAD",
-        nome: s.nome,
-        cor: s.cor,
-        ordem: i,
-        prazoHoras: s.prazoHoras,
-        finaliza: s.finaliza ?? false,
-        cancela: s.cancela ?? false,
-        camposObrigatorios: s.campos ?? [],
-      },
-    });
-    situacoes.set(s.nome, criada.id);
-  }
+  // ── Situações de workflow (lead, pré-cadastro, reserva) e modelo de contrato ──
+  const mapas = await garantirPadroes(E);
+  const situacoes = mapas.LEAD;
 
   // ── Parceiros ──
   const imobiliaria = await prisma.imobiliaria.create({
@@ -255,6 +270,7 @@ async function main() {
     TAREFA: ["Tarefa registrada."],
   };
   const situacaoComVisita = new Set(["Visita realizada", "Pré-cadastro", "Com reserva", "Venda realizada"]);
+  const leadsCriados = new Map<string, { id: string; pessoaId: string; corretorId: string; renda?: number }>();
 
   for (const [i, l] of LEADS.entries()) {
     const corretor = corretores[l.corretor];
@@ -311,6 +327,8 @@ async function main() {
       },
     });
 
+    leadsCriados.set(l.nome, { id: lead.id, pessoaId: pessoa.id, corretorId: corretor.id, renda: l.renda });
+
     // Tarefas: visitas agendadas, retornos de hoje e algumas atrasadas
     const tarefas: { titulo: string; tipo: TipoInteracao; dataHora: Date; prioridade: "BAIXA" | "MEDIA" | "ALTA"; concluida?: boolean }[] = [];
     if (l.situacao === "Visita agendada") tarefas.push({ titulo: `Visita ao decorado — ${l.nome.split(" ")[0]}`, tipo: "VISITA", dataHora: dias(1 + (i % 3), 10 + (i % 4)), prioridade: "ALTA" });
@@ -327,6 +345,103 @@ async function main() {
     });
   }
 
+  // ── Fase 2: tabela de preço, pré-cadastros e reservas coerentes com o espelho ──
+  const series: Serie[] = [
+    { tipo: "SINAL", percentual: 5, parcelas: 1, inicioMeses: 0, intervaloMeses: 1 },
+    { tipo: "MENSAL", percentual: 10, parcelas: 36, inicioMeses: 1, intervaloMeses: 1 },
+    { tipo: "INTERMEDIARIA", percentual: 5, parcelas: 3, inicioMeses: 6, intervaloMeses: 6 },
+    { tipo: "FINANCIAMENTO", percentual: 80, parcelas: 1, inicioMeses: 40, intervaloMeses: 1 },
+  ];
+  const unidades = await prisma.unidade.findMany({ where: { empresaId: E }, include: { bloco: true }, orderBy: [{ bloco: { nome: "asc" } }, { numero: "asc" }] });
+  const precoDe = (tipologia: string, i: number) => (tipologia.includes("3") ? 289_900 : 239_900) + (i % 4) * 2_500;
+  const tabela = await prisma.tabelaPreco.create({
+    data: {
+      empresaId: E,
+      empreendimentoId: empreendimento.id,
+      nome: "Tabela Dezembro/2026",
+      vigenciaInicio: dias(-30, 0),
+      indexador: "INCC",
+      descontoMaximo: 3,
+      itens: { create: unidades.map((u, i) => ({ unidadeId: u.id, valor: precoDe(u.tipologia, i) })) },
+      series: { create: series.map((s, ordem) => ({ ...s, ordem })) },
+    },
+  });
+
+  const sitPre = mapas.PRECADASTRO;
+  const sitRes = mapas.RESERVA;
+  const preCadastros = new Map<string, string>();
+  const criarPre = async (nomeLead: string, situacao: string, extra: Record<string, unknown> = {}) => {
+    const l = leadsCriados.get(nomeLead)!;
+    const pc = await prisma.preCadastro.create({
+      data: {
+        empresaId: E,
+        pessoaId: l.pessoaId,
+        leadId: l.id,
+        empreendimentoId: empreendimento.id,
+        corretorId: l.corretorId,
+        correspondenteId: correspondente.id,
+        situacaoId: sitPre.get(situacao)!,
+        rendaComprovada: l.renda ?? 4000,
+        fgts: 12_000,
+        entradaDisponivel: 8_000,
+        banco: "Caixa",
+        ...extra,
+      },
+    });
+    preCadastros.set(nomeLead, pc.id);
+    await prisma.historico.create({ data: { empresaId: E, entidade: "PreCadastro", entidadeId: pc.id, campo: "criado", depois: situacao, usuarioId: l.corretorId } });
+  };
+  await criarPre("Nelson Araújo Filho", "Aguardando correspondente");
+  await criarPre("Olívia Rezende", "Em análise do correspondente");
+  const aprovado = { valorAvaliacao: 290_000, valorFinanciamento: 230_000, subsidio: 0, prazoMeses: 360, taxaJuros: 8.16, parecer: "Aprovado na Caixa, enquadramento SBPE." };
+  await criarPre("Paulo Sérgio Matos", "Aprovado", aprovado);
+  await criarPre("Quitéria Alves", "Aprovado", aprovado);
+  await criarPre("Rafael Costa Pinto", "Aprovado", aprovado);
+
+  // Compradores sem lead (vendas antigas)
+  const compradores = ["Antônio Carlos Lima", "Beatriz Moura", "Cícero Santana", "Daniela Freitas", "Edson Barbosa", "Fátima Rocha", "Gilberto Nunes", "Helena Prado", "Igor Matos", "Joana Cardoso", "Luiz Fernando Reis", "Mônica Tavares", "Otávio Brandão", "Priscila Andrade"];
+  let iComprador = 0;
+  const novoComprador = () =>
+    prisma.pessoa.create({ data: { empresaId: E, nome: compradores[iComprador++ % compradores.length], telefone: `7998${String(7000000 + iComprador).padStart(7, "0")}`, cidade: "Aracaju", uf: "SE" } });
+
+  const precoUnidade = new Map(unidades.map((u, i) => [u.id, precoDe(u.tipologia, i)]));
+  const comLead = { RESERVADA: ["Paulo Sérgio Matos", "Quitéria Alves"], VENDIDA: ["Rafael Costa Pinto"], EM_PROCESSO: [] as string[] };
+  for (const situacaoUnidade of ["RESERVADA", "EM_PROCESSO", "VENDIDA"] as const) {
+    const alvo = unidades.filter((u) => u.situacao === situacaoUnidade);
+    for (const [k, u] of alvo.entries()) {
+      const nomeLead = comLead[situacaoUnidade][k];
+      const l = nomeLead ? leadsCriados.get(nomeLead)! : null;
+      const pessoaId = l ? l.pessoaId : (await novoComprador()).id;
+      const corretorId = l ? l.corretorId : corretores[k % 2].id;
+      const valor = precoUnidade.get(u.id)!;
+      const situacao = situacaoUnidade === "RESERVADA" ? (k % 2 ? "Revisão de dados do cliente" : "Nova reserva") : situacaoUnidade === "EM_PROCESSO" ? "Validação de contrato" : "Vendida";
+      const criada = dias(situacaoUnidade === "VENDIDA" ? -60 - k * 5 : situacaoUnidade === "EM_PROCESSO" ? -12 : -1 - k, 10);
+      const reserva = await prisma.reserva.create({
+        data: {
+          empresaId: E,
+          unidadeId: u.id,
+          pessoaId,
+          leadId: l?.id,
+          preCadastroId: nomeLead ? preCadastros.get(nomeLead) : undefined,
+          corretorId,
+          imobiliariaId: imobiliaria.id,
+          tabelaPrecoId: tabela.id,
+          situacaoId: sitRes.get(situacao)!,
+          valorTabela: valor,
+          valorTotal: valor,
+          validadeAte: new Date(criada.getTime() + 48 * 3_600_000),
+          aprovada: situacaoUnidade !== "RESERVADA",
+          aprovadaEm: situacaoUnidade !== "RESERVADA" ? criada : null,
+          contratoAssinado: situacaoUnidade === "VENDIDA",
+          ativa: situacaoUnidade !== "VENDIDA",
+          criadoEm: criada,
+          parcelas: { create: gerarParcelas(valor, series, criada) },
+        },
+      });
+      await prisma.historico.create({ data: { empresaId: E, entidade: "Reserva", entidadeId: reserva.id, campo: "criada", depois: situacao, usuarioId: corretorId, criadoEm: criada } });
+    }
+  }
+
   // ── Notificações de exemplo ──
   for (const c of corretores) {
     await prisma.notificacao.create({
@@ -339,7 +454,7 @@ async function main() {
 
   // ── Segunda empresa (prova de isolamento multi-empresa) ──
   const outra = await prisma.empresa.create({ data: { nome: "Imobiliária Exemplo (outra empresa)", slug: "exemplo", plano: "teste" } });
-  const situacaoOutra = await prisma.workflowSituacao.create({ data: { empresaId: outra.id, processo: "LEAD", nome: "Novo", cor: "#0ea5e9", ordem: 0 } });
+  const situacaoOutra = await prisma.workflowSituacao.findFirstOrThrow({ where: { id: (await garantirPadroes(outra.id)).LEAD.get("Novo")! } });
   const gestorOutra = await prisma.usuario.create({
     data: { empresaId: outra.id, nome: "Gestor Exemplo", email: "gestor@exemplo.com.br", senhaHash, perfis: { create: { perfil: "GESTOR" } } },
   });

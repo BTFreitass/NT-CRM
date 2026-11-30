@@ -1,4 +1,4 @@
-/** Campos que uma situação de LEAD pode exigir. Pura, usada no servidor e no formulário. */
+/** Campos que uma situação pode exigir, por processo. Puro: usado no servidor e no formulário. */
 export const CAMPOS_LEAD = {
   telefone: "Telefone",
   email: "E-mail",
@@ -15,22 +15,66 @@ export const CAMPOS_LEAD = {
   motivoPerda: "Motivo da perda",
 } as const;
 
+export const CAMPOS_PRECADASTRO = {
+  correspondenteId: "Correspondente",
+  banco: "Banco",
+  valorAvaliacao: "Valor de avaliação",
+  valorFinanciamento: "Valor do financiamento",
+  prazoMeses: "Prazo do financiamento",
+  parecer: "Parecer",
+  "pessoa.cpf": "CPF do cliente",
+  "pessoa.nascimento": "Nascimento do cliente",
+  "pessoa.estadoCivil": "Estado civil do cliente",
+} as const;
+
+export const CAMPOS_RESERVA = {
+  aprovada: "Aprovação do gestor",
+  contratoAssinado: "Contrato assinado",
+  preCadastroId: "Pré-cadastro vinculado",
+  tabelaPrecoId: "Tabela de preço",
+  motivoCancelamento: "Motivo do cancelamento",
+  "pessoa.cpf": "CPF do cliente",
+  "pessoa.endereco": "Endereço do cliente",
+} as const;
+
+export const CAMPOS_POR_PROCESSO: Record<string, Record<string, string>> = {
+  LEAD: CAMPOS_LEAD,
+  PRECADASTRO: CAMPOS_PRECADASTRO,
+  RESERVA: CAMPOS_RESERVA,
+};
+
 export type CampoLead = keyof typeof CAMPOS_LEAD;
 
-const DA_PESSOA = new Set<CampoLead>(["telefone", "email", "cpf", "rendaFamiliar", "nascimento", "estadoCivil", "profissao", "cep", "endereco"]);
+const DA_PESSOA_LEAD = new Set<string>(["telefone", "email", "cpf", "rendaFamiliar", "nascimento", "estadoCivil", "profissao", "cep", "endereco"]);
 
-type LeadComPessoa = Record<string, unknown> & { pessoa: Record<string, unknown> };
+const vazio = (v: unknown) => v === null || v === undefined || v === false || (typeof v === "string" && v.trim() === "");
 
-const vazio = (v: unknown) => v === null || v === undefined || (typeof v === "string" && v.trim() === "");
+function valor(registro: Record<string, unknown>, campo: string): unknown {
+  if (campo.includes(".")) {
+    const [rel, c] = campo.split(".");
+    return (registro[rel] as Record<string, unknown> | undefined)?.[c];
+  }
+  return registro[campo];
+}
 
-/** Lista (em texto) os campos obrigatórios que estão vazios no lead. */
-export function camposFaltando(lead: LeadComPessoa, obrigatorios: string[]): string[] {
+/** Lista (em texto) os campos obrigatórios vazios. Para LEAD, campos da pessoa vêm de lead.pessoa. */
+export function camposFaltando(registro: Record<string, unknown>, obrigatorios: string[], processo: string = "LEAD"): string[] {
+  const rotulos = CAMPOS_POR_PROCESSO[processo] ?? {};
   return obrigatorios
-    .filter((c): c is CampoLead => c in CAMPOS_LEAD)
-    .filter((c) => vazio(DA_PESSOA.has(c) ? lead.pessoa[c] : lead[c]))
-    .map((c) => CAMPOS_LEAD[c]);
+    .filter((c) => c in rotulos)
+    .filter((c) => vazio(processo === "LEAD" && DA_PESSOA_LEAD.has(c) ? valor(registro, `pessoa.${c}`) : valor(registro, c)))
+    .map((c) => rotulos[c]);
+}
+
+/** Tipos de documento exigidos que ainda não foram enviados (ou foram recusados). */
+export function documentosFaltando(docs: { tipo: string; status: string }[], obrigatorios: string[]): string[] {
+  return obrigatorios.filter((tipo) => !docs.some((d) => d.tipo.toLowerCase() === tipo.toLowerCase() && d.status !== "RECUSADO"));
 }
 
 export function mensagemCamposFaltando(situacao: string, faltando: string[]) {
   return `Para mover para "${situacao}", preencha: ${faltando.join(", ")}.`;
+}
+
+export function mensagemDocumentosFaltando(situacao: string, faltando: string[]) {
+  return `Para mover para "${situacao}", envie os documentos: ${faltando.join(", ")}.`;
 }

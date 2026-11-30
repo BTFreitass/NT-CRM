@@ -90,3 +90,37 @@ export function escopoPessoa(ctx: Contexto): Prisma.PessoaWhereInput {
   if (ctx.perfil === "GESTOR") return { empresaId: ctx.empresaId };
   return { empresaId: ctx.empresaId, leads: { some: escopoLead(ctx) } };
 }
+
+/** Pré-cadastros: CORRETOR os seus; IMOBILIARIA os da equipe; CORRESPONDENTE os enviados à sua empresa; GESTOR todos. */
+export function escopoPreCadastro(ctx: Contexto): Prisma.PreCadastroWhereInput {
+  const base = { empresaId: ctx.empresaId };
+  switch (ctx.perfil) {
+    case "GESTOR":
+      return base;
+    case "IMOBILIARIA":
+      return { ...base, corretor: { imobiliariaId: ctx.imobiliariaId ?? NENHUM } };
+    case "CORRETOR":
+      return { ...base, corretorId: ctx.usuarioId };
+    case "CORRESPONDENTE":
+      return { ...base, correspondenteId: ctx.correspondenteId ?? NENHUM };
+    default:
+      return { ...base, id: NENHUM };
+  }
+}
+
+/** Reservas: CORRETOR as suas; IMOBILIARIA as da imobiliária; CORRESPONDENTE as ligadas a pré-cadastros dele; GESTOR todas. */
+export function escopoReserva(ctx: Contexto): Prisma.ReservaWhereInput {
+  const base = { empresaId: ctx.empresaId };
+  switch (ctx.perfil) {
+    case "GESTOR":
+      return base;
+    case "IMOBILIARIA":
+      return { ...base, imobiliariaId: ctx.imobiliariaId ?? NENHUM };
+    case "CORRETOR":
+      return { ...base, corretorId: ctx.usuarioId };
+    case "CORRESPONDENTE":
+      return { ...base, preCadastro: { correspondenteId: ctx.correspondenteId ?? NENHUM } };
+    default:
+      return { ...base, id: NENHUM };
+  }
+}

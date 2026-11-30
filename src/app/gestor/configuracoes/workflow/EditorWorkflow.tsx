@@ -8,7 +8,8 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { excluirSituacaoAction, reordenarSituacoesAction, salvarSituacaoAction } from "@/app/actions/workflow";
-import { CAMPOS_LEAD } from "@/modules/workflow/workflow.campos";
+import { CAMPOS_POR_PROCESSO } from "@/modules/workflow/workflow.campos";
+import { PAINEIS } from "@/lib/paineis";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -26,13 +27,17 @@ type Situacao = {
   finaliza: boolean;
   cancela: boolean;
   camposObrigatorios: string[];
+  documentosObrigatorios: string[];
+  perfisPermitidos: Perfil[];
   emUso: number;
 };
+type Perfil = "GESTOR" | "IMOBILIARIA" | "CORRETOR" | "CORRESPONDENTE" | "PDV" | "CLIENTE";
+const PERFIS_MOVER: Perfil[] = ["GESTOR", "IMOBILIARIA", "CORRETOR", "CORRESPONDENTE"];
 
 type Form = Omit<Situacao, "id" | "emUso"> & { id: string | null };
-const NOVO: Form = { id: null, nome: "", cor: "#3b82f6", prazoHoras: null, finaliza: false, cancela: false, camposObrigatorios: [] };
+const NOVO: Form = { id: null, nome: "", cor: "#3b82f6", prazoHoras: null, finaliza: false, cancela: false, camposObrigatorios: [], documentosObrigatorios: [], perfisPermitidos: [] };
 
-function Linha({ s, onEditar, onExcluir }: { s: Situacao; onEditar: () => void; onExcluir: () => void }) {
+function Linha({ s, campos, onEditar, onExcluir }: { s: Situacao; campos: Record<string, string>; onEditar: () => void; onExcluir: () => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: s.id });
   return (
     <div
@@ -52,9 +57,15 @@ function Linha({ s, onEditar, onExcluir }: { s: Situacao; onEditar: () => void; 
           {s.cancela && <Badge variant="destructive">Cancela</Badge>}
           {s.camposObrigatorios.map((c) => (
             <Badge key={c} variant="secondary">
-              {CAMPOS_LEAD[c as keyof typeof CAMPOS_LEAD] ?? c}
+              {campos[c] ?? c}
             </Badge>
           ))}
+          {s.documentosObrigatorios.map((d) => (
+            <Badge key={d} variant="outline">
+              📎 {d}
+            </Badge>
+          ))}
+          {s.perfisPermitidos.length > 0 && <Badge variant="outline">Só {s.perfisPermitidos.map((p) => PAINEIS[p].nome).join(", ")}</Badge>}
         </div>
       </div>
       <span className="hidden text-xs text-muted-foreground sm:inline">{s.emUso} lead(s)</span>
@@ -68,7 +79,8 @@ function Linha({ s, onEditar, onExcluir }: { s: Situacao; onEditar: () => void; 
   );
 }
 
-export function EditorWorkflow({ processo, situacoes }: { processo: "LEAD"; situacoes: Situacao[] }) {
+export function EditorWorkflow({ processo, situacoes }: { processo: "LEAD" | "PRECADASTRO" | "RESERVA"; situacoes: Situacao[] }) {
+  const campos = CAMPOS_POR_PROCESSO[processo] ?? {};
   const router = useRouter();
   const [lista, setLista] = useState(situacoes);
   const [form, setForm] = useState<Form | null>(null);
@@ -117,7 +129,7 @@ export function EditorWorkflow({ processo, situacoes }: { processo: "LEAD"; situ
         <DndContext sensors={sensores} collisionDetection={closestCenter} onDragEnd={aoSoltar}>
           <SortableContext items={lista.map((s) => s.id)} strategy={verticalListSortingStrategy}>
             {lista.map((s) => (
-              <Linha key={s.id} s={s} onEditar={() => setForm({ ...s })} onExcluir={() => excluir(s)} />
+              <Linha key={s.id} s={s} campos={campos} onEditar={() => setForm({ ...s })} onExcluir={() => excluir(s)} />
             ))}
           </SortableContext>
         </DndContext>
@@ -167,7 +179,7 @@ export function EditorWorkflow({ processo, situacoes }: { processo: "LEAD"; situ
               <div className="grid gap-2">
                 <Label>Campos obrigatórios para entrar nesta situação</Label>
                 <div className="grid grid-cols-2 gap-2">
-                  {Object.entries(CAMPOS_LEAD).map(([k, rotulo]) => (
+                  {Object.entries(campos).map(([k, rotulo]) => (
                     <label key={k} className="flex items-center gap-2 text-sm">
                       <Checkbox
                         checked={form.camposObrigatorios.includes(k)}
@@ -179,6 +191,31 @@ export function EditorWorkflow({ processo, situacoes }: { processo: "LEAD"; situ
                         }
                       />
                       {rotulo}
+                    </label>
+                  ))}
+                </div>
+              </div>
+              {processo !== "LEAD" && (
+                <div className="grid gap-2">
+                  <Label htmlFor="docs">Documentos obrigatórios (separados por vírgula)</Label>
+                  <Input
+                    id="docs"
+                    placeholder="RG, CPF, Comprovante de renda"
+                    defaultValue={form.documentosObrigatorios.join(", ")}
+                    onChange={(e) => setForm({ ...form, documentosObrigatorios: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })}
+                  />
+                </div>
+              )}
+              <div className="grid gap-2">
+                <Label>Quem pode mover para esta situação (nenhum marcado = todos)</Label>
+                <div className="flex flex-wrap gap-4">
+                  {PERFIS_MOVER.map((p) => (
+                    <label key={p} className="flex items-center gap-2 text-sm">
+                      <Checkbox
+                        checked={form.perfisPermitidos.includes(p)}
+                        onCheckedChange={(v) => setForm({ ...form, perfisPermitidos: v ? [...form.perfisPermitidos, p] : form.perfisPermitidos.filter((x) => x !== p) })}
+                      />
+                      {PAINEIS[p].nome}
                     </label>
                   ))}
                 </div>
