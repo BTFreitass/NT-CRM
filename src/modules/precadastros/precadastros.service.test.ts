@@ -40,10 +40,11 @@ describe("pré-cadastro", () => {
   let pcId = "";
   it("cria com correspondente automático e leva o lead para 'Pré-cadastro'", async () => {
     await prisma.pessoa.update({ where: { id: c.leads.lead1.pessoaId }, data: { cpf: "52998224725" } });
-    pcId = await criarPreCadastro(c.ctx.corretor1, { leadId: c.leads.lead1.id, rendaComprovada: "5.000,00", fgts: "10.000" });
+    pcId = await criarPreCadastro(c.ctx.corretor1, { leadId: c.leads.lead1.id, rendaComprovada: "5.000,00", fgts: "", entradaDisponivel: "" });
     const pc = await prisma.preCadastro.findUniqueOrThrow({ where: { id: pcId } });
     expect(pc.correspondenteId).not.toBeNull();
     expect(Number(pc.rendaComprovada)).toBe(5000);
+    expect(Number(pc.fgts)).toBe(0);
     const lead = await prisma.lead.findUniqueOrThrow({ where: { id: c.leads.lead1.id }, include: { situacao: true } });
     expect(lead.situacao.nome).toBe("Pré-cadastro");
     await expect(criarPreCadastro(c.ctx.corretor1, { leadId: c.leads.lead1.id, rendaComprovada: 1 })).rejects.toThrow("já tem um pré-cadastro");

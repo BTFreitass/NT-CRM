@@ -4,6 +4,11 @@ const dinheiro = z.preprocess(
   (v) => (v === "" || v === null || v === undefined ? undefined : typeof v === "string" ? v.replace(/\./g, "").replace(",", ".") : v),
   z.coerce.number().min(0).max(999_999_999),
 );
+/** Valor em reais que pode vir vazio do formulário: vazio vale 0. */
+const dinheiroOuZero = z.preprocess(
+  (v) => (v === "" || v === null || v === undefined ? 0 : typeof v === "string" ? v.replace(/\./g, "").replace(",", ".") : v),
+  z.coerce.number({ message: "Valor inválido." }).min(0).max(999_999_999),
+);
 const dinheiroOpcional = z.preprocess(
   (v) => (v === "" || v === null || v === undefined ? null : typeof v === "string" ? v.replace(/\./g, "").replace(",", ".") : v),
   z.coerce.number().min(0).max(999_999_999).nullable(),
@@ -17,8 +22,8 @@ export const novoPreCadastroSchema = z.object({
   empreendimentoId: z.string().optional(),
   correspondenteId: texto,
   rendaComprovada: dinheiro.refine((v) => v > 0, "Informe a renda comprovada."),
-  fgts: dinheiro.default(0),
-  entradaDisponivel: dinheiro.default(0),
+  fgts: dinheiroOuZero,
+  entradaDisponivel: dinheiroOuZero,
   banco: texto,
   observacoes: texto,
 });
@@ -27,8 +32,8 @@ export const novoPreCadastroSchema = z.object({
 export const dadosPreCadastroSchema = z.object({
   correspondenteId: texto,
   rendaComprovada: dinheiro.refine((v) => v > 0, "Informe a renda comprovada."),
-  fgts: dinheiro.default(0),
-  entradaDisponivel: dinheiro.default(0),
+  fgts: dinheiroOuZero,
+  entradaDisponivel: dinheiroOuZero,
   banco: texto,
   observacoes: texto,
 });
