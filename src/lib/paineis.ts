@@ -37,7 +37,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
     titulo: "Disponibilidade",
     itens: [
       { titulo: "Espelho de vendas", href: `${base}/disponibilidade` },
-      { titulo: "Tabelas de preço", fase: 2 },
+      { titulo: "Tabelas de preço", href: `${base}/tabelas-preco` },
     ],
   };
   const agenda: ItemMenu = { titulo: "Agenda", href: `${base}/agenda` };

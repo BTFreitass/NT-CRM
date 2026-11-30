@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Lock, LockOpen } from "lucide-react";
 import { toast } from "sonner";
-import type { SituacaoUnidade } from "@/generated/prisma/enums";
+import type { Perfil, SituacaoUnidade } from "@/generated/prisma/enums";
+import { formatarMoeda } from "@/lib/format";
 import { bloquearUnidadeAction, desbloquearUnidadeAction } from "@/app/actions/empreendimentos";
 import { NOME_SITUACAO_UNIDADE, SITUACOES_UNIDADE } from "@/modules/empreendimentos/empreendimentos.regras";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,7 @@ export type UnidadeEspelho = {
   fracaoIdeal: number | null;
   situacao: SituacaoUnidade;
   motivoBloqueio: string | null;
+  valor: number | null;
 };
 export type EtapaEspelho = { id: string; nome: string; blocos: { id: string; nome: string; unidades: UnidadeEspelho[] }[] };
 
@@ -34,10 +36,14 @@ export function GradeEspelho({
   etapas,
   empreendimento,
   podeGerenciar,
+  tabela,
+  perfil,
 }: {
   etapas: EtapaEspelho[];
   empreendimento: { nome: string; cidade: string; uf: string; statusObra: string; percentualObra: number };
   podeGerenciar: boolean;
+  tabela: string | null;
+  perfil: Perfil;
 }) {
   const router = useRouter();
   const [sel, setSel] = useState<(UnidadeEspelho & { local: string }) | null>(null);
@@ -111,6 +117,14 @@ export function GradeEspelho({
                   {NOME_SITUACAO_UNIDADE[sel.situacao]}
                 </span>
                 {sel.motivoBloqueio && <p className="rounded-md bg-muted p-2 text-xs">Motivo do bloqueio: {sel.motivoBloqueio}</p>}
+                {perfil !== "CLIENTE" && (
+                  <div className="rounded-md bg-primary/10 p-3">
+                    <p className="text-xs text-muted-foreground">Preço {tabela ? `(${tabela})` : ""}</p>
+                    <p className="text-xl font-semibold" data-testid="preco-unidade">
+                      {sel.valor !== null ? formatarMoeda(sel.valor) : "Sem preço na tabela vigente"}
+                    </p>
+                  </div>
+                )}
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
                   <dt className="text-muted-foreground">Tipologia</dt>
                   <dd>{sel.tipologia}</dd>
