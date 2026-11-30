@@ -41,6 +41,14 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
     ],
   };
   const agenda: ItemMenu = { titulo: "Agenda", href: `${base}/agenda` };
+  const reservas: ItemMenu = {
+    titulo: "Reservas",
+    itens: [
+      { titulo: "Lista", href: `${base}/reservas` },
+      { titulo: "Andamento (kanban)", href: `${base}/reservas/kanban` },
+      { titulo: "Nova reserva", href: `${base}/disponibilidade?situacao=DISPONIVEL` },
+    ],
+  };
   const preCadastros: ItemMenu = {
     titulo: "Pré-cadastros",
     itens: [
@@ -56,7 +64,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
         leads,
         preCadastros,
         disponibilidade,
-        { titulo: "Reservas", fase: 2 },
+        reservas,
         { titulo: "Financeiro", itens: [{ titulo: "Comissões", fase: 3 }] },
         agenda,
       ];
@@ -66,8 +74,8 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
         leads,
         preCadastros,
         disponibilidade,
+        reservas,
         { titulo: "Equipe", href: `${base}/equipe` },
-        { titulo: "Reservas", fase: 2 },
         { titulo: "Comissões", fase: 3 },
         agenda,
       ];
@@ -89,7 +97,10 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
           itens: [
             { titulo: "Pré-cadastros", href: `${base}/pre-cadastros` },
             { titulo: "Pré-cadastros (kanban)", href: `${base}/pre-cadastros/kanban` },
-            { titulo: "Reservas", fase: 2 },
+            { titulo: "Reservas", href: `${base}/reservas` },
+            { titulo: "Reservas (kanban)", href: `${base}/reservas/kanban` },
+            { titulo: "Tabelas de preço", href: `${base}/tabelas-preco` },
+            { titulo: "Modelos de contrato", href: `${base}/contratos/modelos` },
             { titulo: "Comissões", fase: 3 },
           ],
         },

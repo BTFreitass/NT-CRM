@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Lock, LockOpen } from "lucide-react";
@@ -38,13 +39,16 @@ export function GradeEspelho({
   podeGerenciar,
   tabela,
   perfil,
+  base,
 }: {
   etapas: EtapaEspelho[];
   empreendimento: { nome: string; cidade: string; uf: string; statusObra: string; percentualObra: number };
   podeGerenciar: boolean;
   tabela: string | null;
   perfil: Perfil;
+  base: string;
 }) {
+  const podeReservar = perfil === "GESTOR" || perfil === "IMOBILIARIA" || perfil === "CORRETOR";
   const router = useRouter();
   const [sel, setSel] = useState<(UnidadeEspelho & { local: string }) | null>(null);
   const [motivo, setMotivo] = useState("");
@@ -168,14 +172,22 @@ export function GradeEspelho({
                 )}
               </div>
               <DialogFooter>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span tabIndex={0}>
-                      <Button disabled>Iniciar reserva</Button>
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>Fase 2</TooltipContent>
-                </Tooltip>
+                {podeReservar && sel.situacao === "DISPONIVEL" && sel.valor !== null ? (
+                  <Button asChild>
+                    <Link href={`${base}/reservas/nova?unidade=${sel.id}`}>Iniciar reserva</Link>
+                  </Button>
+                ) : (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span tabIndex={0}>
+                        <Button disabled>Iniciar reserva</Button>
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {!podeReservar ? "Seu perfil não faz reservas" : sel.situacao !== "DISPONIVEL" ? "Unidade indisponível" : "Sem preço na tabela vigente"}
+                    </TooltipContent>
+                  </Tooltip>
+                )}
               </DialogFooter>
             </>
           )}

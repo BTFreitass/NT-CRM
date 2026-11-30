@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Building2 } from "lucide-react";
 import type { Perfil } from "@/generated/prisma/enums";
 import { exigirContexto } from "@/lib/auth";
+import { PAINEIS } from "@/lib/paineis";
 import { formatarData } from "@/lib/format";
 import { espelhoDeVendas } from "@/modules/empreendimentos/empreendimentos.service";
 import { precosVigentesDoEmpreendimento } from "@/modules/precos/precos.service";
@@ -184,6 +185,7 @@ export async function EspelhoVendas({ perfil, searchParams }: { perfil: Perfil; 
         podeGerenciar={podeGerenciarEmpreendimentos(ctx)}
         tabela={tabela?.nome ?? null}
         perfil={perfil}
+        base={PAINEIS[perfil].rota}
       />
     </div>
   );
