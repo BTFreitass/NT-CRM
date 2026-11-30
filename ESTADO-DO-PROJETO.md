@@ -4,13 +4,12 @@
 
 | | |
 |---|---|
-| **Fase atual** | Fase 3 concluída, publicada e testada |
-| **Próxima fase** | **Fase 4 — PDV e automações** |
-| **Depois** | Fase 5 — Pós-venda e IA |
+| **Fase atual** | Fase 4 implementada na branch `fase-4` (pronta para validação e merge) |
+| **Próxima fase** | **Fase 5 — Pós-venda e IA** |
 | **Site** | https://nt-crm-eight.vercel.app (atualiza sozinho a cada mudança aprovada no GitHub) |
 | **Código** | https://github.com/BTFreitass/NT-CRM |
 
-Progresso: **3 de 5 fases concluídas** ■■■□□
+Progresso: **4 de 5 fases concluídas** ■■■■□
 
 ---
 
@@ -48,23 +47,19 @@ Progresso: **3 de 5 fases concluídas** ■■■□□
 - Distrato (multa, devolução, estorno de comissões, libera a unidade) e cessão de direitos
 - Cadastro de correspondentes bancários e seus bancos
 
+### Fase 4 — PDV e automações (implementada em 30/11/2026)
+- Painel PDV (`/pdv`, `/pdv/recepcao`, `/pdv/corretor-da-vez`) e acompanhamento no Gestor (`/gestor/plantao`): recepção rápida de visitantes, check-in/check-out de plantão, pausas e rotação automática do corretor da vez
+- Filas e roleta de distribuição de leads (`/gestor/configuracoes/distribuicao`): regras por especificidade (empreendimento + origem > empreendimento > origem > geral) e rodízio justo
+- Vencimento automático de leads e reservas (`/api/cron/vencimentos` agendado via `vercel.json` + execução manual pelo Gestor)
+- Webhooks de entrada de leads (`/api/webhooks/leads/[token]` e `/gestor/configuracoes/webhooks`): compatível com site, portais e Meta Lead Ads, com deduplicação, roleta automática e logs
+- Login em duas etapas (2FA TOTP RFC 6238) em `Meus dados` com códigos de recuperação e etapa de confirmação no `/login`
+- Integrações plugáveis de WhatsApp (Meta Cloud / Evolution) e Assinatura Eletrônica (ZapSign / Clicksign / D4Sign) em `/gestor/configuracoes/integracoes` com modo simulação pronto para conectar credenciais reais
+
 ---
 
 ## ⏳ Fases a fazer
 
-### Fase 4 — PDV e automações (PRÓXIMA)
-| Item | Precisa de decisão/serviço externo? |
-|---|---|
-| Painel PDV (recepção do estande): cadastro rápido de visitante | Não |
-| Corretor da vez e check-in de plantão | Não |
-| Filas e roleta de distribuição de leads | Não |
-| Vencimento automático de leads/reservas (tarefa agendada) | Não |
-| Integração com WhatsApp | **Sim** — conta na API oficial do WhatsApp Business (Meta) ou parceiro; custo por conversa |
-| Assinatura eletrônica de contratos | **Sim** — escolher ZapSign, Clicksign ou D4Sign; custo por documento |
-| Webhooks (receber leads de portais, site, Facebook/Instagram) | Parcial — dados de acesso dos portais usados |
-| Login em duas etapas (2FA com aplicativo autenticador) | Não |
-
-### Fase 5 — Pós-venda e IA
+### Fase 5 — Pós-venda e IA (PRÓXIMA)
 | Item | Precisa de decisão/serviço externo? |
 |---|---|
 | Portal do Cliente: unidades, boletos, andamento da obra, documentos, chamados | Boletos: **sim** — banco ou gateway (ex.: Asaas, Iugu, Cora) |

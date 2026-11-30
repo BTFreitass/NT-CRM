@@ -94,6 +94,18 @@ enum Prioridade {
   ALTA
 }
 
+enum StatusPlantao {
+  DISPONIVEL
+  EM_ATENDIMENTO
+  PAUSADO
+  ENCERRADO
+}
+
+enum TipoIntegracao {
+  WHATSAPP
+  ASSINATURA_ELETRONICA
+}
+
 // ───────────────────────── Empresa (tenant) ─────────────────────────
 
 model Empresa {
@@ -117,9 +129,14 @@ model Empresa {
   reservas        Reserva[]
   modelosContrato ModeloContrato[]
   repasses        Repasse[]
-  comissoes       Comissao[]
-  regrasComissao  ComissaoRegra[]
-  lotesPagamento  PagamentoLote[]
+  comissoes          Comissao[]
+  regrasComissao     ComissaoRegra[]
+  lotesPagamento     PagamentoLote[]
+  filasDistribuicao  FilaDistribuicao[]
+  plantoes           Plantao[]
+  webhooksEntrada    WebhookEntrada[]
+  integracoes        IntegracaoConfig[]
+  integracaoLogs     IntegracaoLog[]
 }
 
 // ───────────────────────── Usuários e parceiros ─────────────────────────
@@ -134,6 +151,8 @@ model Usuario {
   creci            String?
   ativo            Boolean  @default(true)
   totpSecret       String?
+  totpAtivo        Boolean  @default(false)
+  totpBackupHashes String[] @default([])
   imobiliariaId    String?
   correspondenteId String?
   pessoaId         String?  @unique
@@ -157,6 +176,8 @@ model Usuario {
   documentos       Documento[]
   mensagens        Mensagem[]
   tokens           TokenSenha[]
+  filasMembro      FilaMembro[]
+  plantoes         Plantao[]
 
   @@index([empresaId])
   @@index([imobiliariaId])
@@ -199,8 +220,9 @@ model Imobiliaria {
   empreendimentos EmpreendimentoImobiliaria[]
   leads           Lead[]
   reservas        Reserva[]
-  comissoes       Comissao[]
-  regrasComissao  ComissaoRegra[]
+  comissoes         Comissao[]
+  regrasComissao    ComissaoRegra[]
+  filasDistribuicao FilaDistribuicao[]
 
   @@unique([empresaId, cnpj])
 }
@@ -247,8 +269,11 @@ model Empreendimento {
   leads           Lead[]
   tabelasPreco    TabelaPreco[]
   preCadastros    PreCadastro[]
-  modelosContrato ModeloContrato[]
-  regrasComissao  ComissaoRegra[]
+  modelosContrato   ModeloContrato[]
+  regrasComissao    ComissaoRegra[]
+  filasDistribuicao FilaDistribuicao[]
+  plantoes          Plantao[]
+  webhooksEntrada   WebhookEntrada[]
 
   @@index([empresaId])
 }
@@ -713,9 +738,12 @@ model Contrato {
   titulo      String
   conteudo    String
   status      StatusContrato @default(RASCUNHO)
-  geradoPorId String
-  assinadoEm  DateTime?
-  criadoEm    DateTime       @default(now())
+  geradoPorId         String
+  assinadoEm          DateTime?
+  assinaturaProvedor  String?
+  assinaturaExternaId String?
+  assinaturaUrl       String?
+  criadoEm            DateTime       @default(now())
 
   reserva Reserva         @relation(fields: [reservaId], references: [id], onDelete: Cascade)
   modelo  ModeloContrato? @relation(fields: [modeloId], references: [id])
@@ -849,4 +877,136 @@ model Cessao {
   para    Pessoa  @relation("CessaoPara", fields: [paraPessoaId], references: [id])
 
   @@index([reservaId])
+}
+
+
+// ───────────────────────── Fase 4: PDV e automações ─────────────────────────
+
+/// Fila de distribuição (roleta) de leads por empreendimento, imobiliária e/ou origem.
+model FilaDistribuicao {
+  id               String   @id @default(cuid())
+  empresaId        String
+  nome             String
+  empreendimentoId String?
+  imobiliariaId    String?
+  origem           String?
+  ativa            Boolean  @default(true)
+  prioridade       Int      @default(0)
+  criadoEm         DateTime @default(now())
+  atualizadoEm     DateTime @updatedAt
+
+  empresa        Empresa         @relation(fields: [empresaId], references: [id])
+  empreendimento Empreendimento? @relation(fields: [empreendimentoId], references: [id], onDelete: Cascade)
+  imobiliaria    Imobiliaria?    @relation(fields: [imobiliariaId], references: [id], onDelete: Cascade)
+  membros        FilaMembro[]
+
+  @@index([empresaId, ativa])
+}
+
+model FilaMembro {
+  id               String    @id @default(cuid())
+  empresaId        String
+  filaId           String
+  corretorId       String
+  ordem            Int       @default(0)
+  ativo            Boolean   @default(true)
+  recebidos        Int       @default(0)
+  ultimoRecebidoEm DateTime?
+
+  fila     FilaDistribuicao @relation(fields: [filaId], references: [id], onDelete: Cascade)
+  corretor Usuario          @relation(fields: [corretorId], references: [id], onDelete: Cascade)
+
+  @@unique([filaId, corretorId])
+  @@index([empresaId, filaId])
+}
+
+/// Check-in de plantão no estande (PDV) e ordem do corretor da vez.
+model Plantao {
+  id                  String        @id @default(cuid())
+  empresaId           String
+  empreendimentoId    String?
+  corretorId          String
+  status              StatusPlantao @default(DISPONIVEL)
+  posicao             Int           @default(0)
+  atendimentos        Int           @default(0)
+  checkInEm           DateTime      @default(now())
+  checkOutEm          DateTime?
+  ultimoAtendimentoEm DateTime?
+  observacoes         String?
+
+  empresa        Empresa         @relation(fields: [empresaId], references: [id])
+  empreendimento Empreendimento? @relation(fields: [empreendimentoId], references: [id], onDelete: SetNull)
+  corretor       Usuario         @relation(fields: [corretorId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, status, posicao])
+  @@index([empresaId, corretorId, status])
+}
+
+/// Endpoint configurável por empresa para receber leads de site, portais e anúncios.
+model WebhookEntrada {
+  id               String    @id @default(cuid())
+  empresaId        String
+  nome             String
+  origem           String
+  empreendimentoId String?
+  token            String    @unique
+  ativo            Boolean   @default(true)
+  recebidos        Int       @default(0)
+  ultimoRecebidoEm DateTime?
+  criadoEm         DateTime  @default(now())
+
+  empresa        Empresa         @relation(fields: [empresaId], references: [id])
+  empreendimento Empreendimento? @relation(fields: [empreendimentoId], references: [id], onDelete: SetNull)
+  logs           WebhookLog[]
+
+  @@index([empresaId])
+}
+
+model WebhookLog {
+  id        String   @id @default(cuid())
+  empresaId String
+  webhookId String
+  status    String
+  leadId    String?
+  mensagem  String?
+  payload   Json
+  criadoEm  DateTime @default(now())
+
+  webhook WebhookEntrada @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, webhookId, criadoEm])
+}
+
+/// Configuração plugável de integrações externas (WhatsApp, Assinatura Eletrônica).
+model IntegracaoConfig {
+  id            String         @id @default(cuid())
+  empresaId     String
+  tipo          TipoIntegracao
+  provedor      String         @default("SIMULACAO")
+  ativa         Boolean        @default(false)
+  modoSimulacao Boolean        @default(true)
+  config        Json           @default("{}")
+  atualizadoEm  DateTime       @updatedAt
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@unique([empresaId, tipo])
+}
+
+model IntegracaoLog {
+  id         String         @id @default(cuid())
+  empresaId  String
+  tipo       TipoIntegracao
+  provedor   String
+  evento     String
+  entidade   String?
+  entidadeId String?
+  destino    String?
+  status     String
+  detalhes   String?
+  criadoEm   DateTime       @default(now())
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@index([empresaId, tipo, criadoEm])
 }

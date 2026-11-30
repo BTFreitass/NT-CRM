@@ -530,6 +530,59 @@ async function main() {
   }
   await prisma.pagamentoLote.update({ where: { id: lote.id }, data: { total: totalLote } });
 
+  // ── Fase 4: fila de distribuição, plantão PDV, webhook e integrações em simulação ──
+  await prisma.filaDistribuicao.create({
+    data: {
+      empresaId: E,
+      nome: "Roleta Geral · Site e Portais",
+      empreendimentoId: empreendimento.id,
+      imobiliariaId: imobiliaria.id,
+      ativa: true,
+      prioridade: 10,
+      membros: {
+        create: corretores.map((c, ordem) => ({
+          empresaId: E,
+          corretorId: c.id,
+          ordem,
+          recebidos: ordem === 0 ? 3 : 2,
+          ultimoRecebidoEm: dias(-1, 14 + ordem),
+        })),
+      },
+    },
+  });
+
+  for (const [idx, c] of corretores.entries()) {
+    await prisma.plantao.create({
+      data: {
+        empresaId: E,
+        empreendimentoId: empreendimento.id,
+        corretorId: c.id,
+        status: "DISPONIVEL",
+        posicao: idx + 1,
+        atendimentos: idx === 0 ? 2 : 1,
+        checkInEm: dias(0, 8, 30 + idx * 10),
+      },
+    });
+  }
+
+  await prisma.webhookEntrada.create({
+    data: {
+      empresaId: E,
+      nome: "Formulário do site institucional",
+      origem: "Site",
+      empreendimentoId: empreendimento.id,
+      token: "demo-site-ntcrm-fase4",
+      ativo: true,
+    },
+  });
+
+  await prisma.integracaoConfig.createMany({
+    data: [
+      { empresaId: E, tipo: "WHATSAPP", provedor: "SIMULACAO", ativa: true, modoSimulacao: true, config: {} },
+      { empresaId: E, tipo: "ASSINATURA_ELETRONICA", provedor: "SIMULACAO", ativa: true, modoSimulacao: true, config: {} },
+    ],
+  });
+
   // ── Notificações de exemplo ──
   for (const c of corretores) {
     await prisma.notificacao.create({

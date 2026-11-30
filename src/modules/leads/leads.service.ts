@@ -8,6 +8,7 @@ import { registrarDiferencas, registrarHistorico, listarHistorico } from "@/modu
 import { notificar } from "@/modules/notificacoes/notificacoes.service";
 import { listarSituacoes, moverLeadNaTransacao } from "@/modules/workflow/workflow.service";
 import { opcoesEmpreendimentos } from "@/modules/empreendimentos/empreendimentos.service";
+import { sortearCorretorNaTransacao } from "@/modules/distribuicao/distribuicao.service";
 import { calcularScore } from "./score";
 import { escolheCorretorAoCriar, podeCriarLead, podeTransferirLead } from "./leads.policy";
 import { dadosLeadSchema, filtroLeadsSchema, interacaoSchema, novoLeadSchema, type FiltroLeads } from "./leads.schema";
@@ -223,13 +224,28 @@ export async function criarLead(ctx: Contexto, dados: unknown) {
       pessoa = await tx.pessoa.create({ data: { ...dadosPessoa, empresaId: ctx.empresaId } });
     }
 
+    let corretorFinal = corretorId;
+    let imobiliariaFinal = imobiliariaId;
+    let filaSorteada: string | null = null;
+    if (!corretorFinal && ctx.perfil === "GESTOR") {
+      const sorteio = await sortearCorretorNaTransacao(tx, ctx.empresaId, {
+        empreendimentoId: d.empreendimentoId,
+        origem: d.origem,
+      });
+      if (sorteio) {
+        corretorFinal = sorteio.corretorId;
+        imobiliariaFinal = sorteio.imobiliariaId;
+        filaSorteada = sorteio.filaNome;
+      }
+    }
+
     const lead = await tx.lead.create({
       data: {
         empresaId: ctx.empresaId,
         pessoaId: pessoa.id,
         empreendimentoId: d.empreendimentoId,
-        corretorId,
-        imobiliariaId,
+        corretorId: corretorFinal,
+        imobiliariaId: imobiliariaFinal,
         situacaoId: primeira.id,
         origem: d.origem,
         midia: d.midia ?? null,
@@ -240,11 +256,14 @@ export async function criarLead(ctx: Contexto, dados: unknown) {
     });
     await recalcularScore(tx, lead.id);
     await registrarHistorico(tx, ctx, "Lead", lead.id, "criado", null, primeira.nome);
-    if (corretorId && corretorId !== ctx.usuarioId) {
+    if (filaSorteada) {
+      await registrarHistorico(tx, ctx, "Lead", lead.id, "roleta", null, filaSorteada);
+    }
+    if (corretorFinal && corretorFinal !== ctx.usuarioId) {
       await notificar(tx, {
         empresaId: ctx.empresaId,
-        usuarioId: corretorId,
-        titulo: "Novo lead para você",
+        usuarioId: corretorFinal,
+        titulo: filaSorteada ? "Novo lead pela roleta" : "Novo lead para você",
         texto: `${pessoa.nome} (${d.origem}).`,
         link: `${PAINEIS.CORRETOR.rota}/leads/${lead.id}`,
       });
