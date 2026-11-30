@@ -11,6 +11,8 @@ import { SeletorSituacao } from "@/components/shared/SeletorSituacao";
 import { PainelDocumentos } from "@/components/shared/PainelDocumentos";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Chat } from "@/components/shared/Chat";
+import { mensagensParaChat } from "@/modules/mensagens/mensagens.service";
 import { FormsPreCadastro } from "./FormsPreCadastro";
 
 const n = (v: unknown) => (v === null || v === undefined ? "" : String(Number(v)).replace(".", ","));
@@ -20,6 +22,7 @@ export async function FichaPreCadastro({ perfil, id }: { perfil: Perfil; id: str
   const f = await fichaPreCadastro(ctx, id);
   if (!f) notFound();
   const { pc } = f;
+  const mensagens = await mensagensParaChat(ctx, "PreCadastro", pc.id);
   const base = PAINEIS[perfil].rota;
   const encerrado = pc.situacao.finaliza || pc.situacao.cancela;
 
@@ -105,6 +108,7 @@ export async function FichaPreCadastro({ perfil, id }: { perfil: Perfil; id: str
         <TabsList>
           <TabsTrigger value="dados">Dados financeiros</TabsTrigger>
           <TabsTrigger value="documentos">Documentos ({f.documentos.length})</TabsTrigger>
+          <TabsTrigger value="mensagens">Mensagens ({mensagens.length})</TabsTrigger>
           <TabsTrigger value="historico">Histórico</TabsTrigger>
         </TabsList>
         <TabsContent value="dados">
@@ -154,6 +158,13 @@ export async function FichaPreCadastro({ perfil, id }: { perfil: Perfil; id: str
                   tamanho: d.tamanho,
                 }))}
               />
+            </CardContent>
+          </Card>
+        </TabsContent>
+        <TabsContent value="mensagens">
+          <Card>
+            <CardContent>
+              <Chat perfil={perfil} entidade="PreCadastro" id={pc.id} usuarioId={ctx.usuarioId} iniciais={mensagens} />
             </CardContent>
           </Card>
         </TabsContent>

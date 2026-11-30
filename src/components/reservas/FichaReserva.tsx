@@ -17,6 +17,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Chat } from "@/components/shared/Chat";
+import { mensagensParaChat } from "@/modules/mensagens/mensagens.service";
 import { AcoesReserva } from "./AcoesReserva";
 import { ContratosReserva } from "./ContratosReserva";
 
@@ -27,6 +29,7 @@ export async function FichaReserva({ perfil, id }: { perfil: Perfil; id: string 
   const f = await fichaReserva(ctx, id);
   if (!f) notFound();
   const { r } = f;
+  const mensagens = await mensagensParaChat(ctx, "Reserva", r.id);
   const base = PAINEIS[perfil].rota;
   const agora = agoraMs();
   const emp = r.unidade.bloco.etapa.empreendimento;
@@ -100,6 +103,7 @@ export async function FichaReserva({ perfil, id }: { perfil: Perfil; id: string 
           <TabsTrigger value="financeiro">Financeiro</TabsTrigger>
           <TabsTrigger value="contratos">Contratos ({r.contratos.length})</TabsTrigger>
           <TabsTrigger value="documentos">Documentos ({f.documentos.length})</TabsTrigger>
+          <TabsTrigger value="mensagens">Mensagens ({mensagens.length})</TabsTrigger>
           <TabsTrigger value="historico">Histórico</TabsTrigger>
         </TabsList>
 
@@ -260,6 +264,13 @@ export async function FichaReserva({ perfil, id }: { perfil: Perfil; id: string 
           </Card>
         </TabsContent>
 
+        <TabsContent value="mensagens">
+          <Card>
+            <CardContent>
+              <Chat perfil={perfil} entidade="Reserva" id={r.id} usuarioId={ctx.usuarioId} iniciais={mensagens} />
+            </CardContent>
+          </Card>
+        </TabsContent>
         <TabsContent value="historico">
           <Card>
             <CardContent>
