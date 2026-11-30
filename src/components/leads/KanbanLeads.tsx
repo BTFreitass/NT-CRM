@@ -2,20 +2,22 @@ import Link from "next/link";
 import { List, Plus } from "lucide-react";
 import type { Perfil } from "@/generated/prisma/enums";
 import { exigirContexto } from "@/lib/auth";
-import { diasDesde } from "@/lib/format";
+import { diasDesde, formatarTelefone } from "@/lib/format";
+import { agoraMs } from "@/lib/datas";
 import { PAINEIS } from "@/lib/paineis";
 import { opcoesLeads, quadroKanban } from "@/modules/leads/leads.service";
 import { podeTransferirLead } from "@/modules/leads/leads.policy";
 import { Button } from "@/components/ui/button";
 import { FiltrosLeads } from "./FiltrosLeads";
 import { planificar } from "./ListaLeads";
-import { QuadroKanban } from "./QuadroKanban";
+import { QuadroKanban } from "@/components/shared/QuadroKanban";
 
 export async function KanbanLeads({ perfil, searchParams }: { perfil: Perfil; searchParams: Record<string, string | string[] | undefined> }) {
   const ctx = await exigirContexto(perfil);
   const base = PAINEIS[perfil].rota;
   const filtro = planificar(searchParams);
   const [{ colunas }, opcoes] = await Promise.all([quadroKanban(ctx, filtro), opcoesLeads(ctx)]);
+  const agora = agoraMs();
   const qs = new URLSearchParams(Object.entries(filtro).filter(([k, v]) => v && k !== "pagina") as [string, string][]).toString();
 
   return (
@@ -39,21 +41,22 @@ export async function KanbanLeads({ perfil, searchParams }: { perfil: Perfil; se
       <QuadroKanban
         perfil={perfil}
         base={base}
+        rota="leads"
+        entidade="Lead"
         colunas={colunas.map((c) => ({
           id: c.situacao.id,
           nome: c.situacao.nome,
           cor: c.situacao.cor,
           cancela: c.situacao.cancela,
           total: c.total,
-          leads: c.leads.map((l) => ({
+          itens: c.leads.map((l) => ({
             id: l.id,
-            nome: l.pessoa.nome,
-            telefone: l.pessoa.telefone,
-            corretor: l.corretor?.nome ?? null,
-            empreendimento: l.empreendimento?.nome ?? null,
-            score: l.score,
+            titulo: l.pessoa.nome,
+            linhas: [formatarTelefone(l.pessoa.telefone), l.empreendimento?.nome ?? ""],
+            indicador: `${l.score}%`,
+            responsavel: l.corretor?.nome ?? null,
             dias: diasDesde(l.criadoEm),
-            vencido: !!l.vencimentoEm && l.vencimentoEm.getTime() < Date.now(),
+            vencido: !!l.vencimentoEm && l.vencimentoEm.getTime() < agora,
           })),
         }))}
       />

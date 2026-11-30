@@ -11,7 +11,11 @@ import {
   excluirSituacao,
   mover,
   reordenarSituacoes,
+  type EntidadeWorkflow,
 } from "@/modules/workflow/workflow.service";
+import { marcarPerdido } from "@/modules/leads/leads.service";
+import { registrarParecer } from "@/modules/precadastros/precadastros.service";
+import { cancelarReserva } from "@/modules/reservas/reservas.cancelamento";
 import type { SituacaoInput } from "@/modules/workflow/workflow.schema";
 
 const revalidar = () => revalidatePath("/gestor/configuracoes/workflow");
@@ -46,6 +50,30 @@ export async function excluirSituacaoAction(id: string): Promise<Resultado<undef
 export async function moverLeadAction(perfil: Perfil, leadId: string, situacaoId: string): Promise<Resultado<undefined>> {
   return executar(async () => {
     await mover(await exigirContexto(perfil), "Lead", leadId, situacaoId);
+    revalidatePath(PAINEIS[perfil].rota, "layout");
+    return undefined;
+  });
+}
+
+/** Move qualquer registro com workflow (lead, pré-cadastro, reserva). */
+export async function moverAction(perfil: Perfil, entidade: EntidadeWorkflow, id: string, situacaoId: string): Promise<Resultado<undefined>> {
+  return executar(async () => {
+    await mover(await exigirContexto(perfil), entidade, id, situacaoId);
+    revalidatePath(PAINEIS[perfil].rota, "layout");
+    return undefined;
+  });
+}
+
+/** Move para uma situação que cancela, registrando o motivo (perda, reprovação, cancelamento). */
+export async function cancelarAction(perfil: Perfil, entidade: EntidadeWorkflow, id: string, situacaoId: string, motivo: string): Promise<Resultado<undefined>> {
+  return executar(async () => {
+    const ctx = await exigirContexto(perfil);
+    if (entidade === "Lead") await marcarPerdido(ctx, id, motivo);
+    else if (entidade === "Reserva") await cancelarReserva(ctx, id, motivo, situacaoId);
+    else {
+      await registrarParecer(ctx, id, { parecer: motivo, valorAvaliacao: null, valorFinanciamento: null, subsidio: null, prazoMeses: null, taxaJuros: null });
+      await mover(ctx, entidade, id, situacaoId);
+    }
     revalidatePath(PAINEIS[perfil].rota, "layout");
     return undefined;
   });

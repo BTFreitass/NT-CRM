@@ -1,0 +1,26 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import type { Perfil } from "@/generated/prisma/enums";
+import { exigirContexto } from "@/lib/auth";
+import { executar, type Resultado } from "@/lib/result";
+import { PAINEIS } from "@/lib/paineis";
+import { atualizarPreCadastro, criarPreCadastro, registrarParecer } from "@/modules/precadastros/precadastros.service";
+
+async function comPerfil<T>(perfil: Perfil, fn: (ctx: Awaited<ReturnType<typeof exigirContexto>>) => Promise<T>): Promise<Resultado<T>> {
+  return executar(async () => {
+    const r = await fn(await exigirContexto(perfil));
+    revalidatePath(PAINEIS[perfil].rota, "layout");
+    return r;
+  });
+}
+
+export async function criarPreCadastroAction(perfil: Perfil, dados: unknown) {
+  return comPerfil(perfil, (ctx) => criarPreCadastro(ctx, dados));
+}
+export async function atualizarPreCadastroAction(perfil: Perfil, id: string, dados: unknown) {
+  return comPerfil(perfil, (ctx) => atualizarPreCadastro(ctx, id, dados));
+}
+export async function parecerAction(perfil: Perfil, id: string, dados: unknown) {
+  return comPerfil(perfil, (ctx) => registrarParecer(ctx, id, dados));
+}

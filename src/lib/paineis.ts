@@ -41,13 +41,20 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
     ],
   };
   const agenda: ItemMenu = { titulo: "Agenda", href: `${base}/agenda` };
+  const preCadastros: ItemMenu = {
+    titulo: "Pré-cadastros",
+    itens: [
+      { titulo: "Lista", href: `${base}/pre-cadastros` },
+      { titulo: "Andamento (kanban)", href: `${base}/pre-cadastros/kanban` },
+    ],
+  };
 
   switch (perfil) {
     case "CORRETOR":
       return [
         { titulo: "Início", href: base },
         leads,
-        { titulo: "Pré-cadastros", fase: 2 },
+        preCadastros,
         disponibilidade,
         { titulo: "Reservas", fase: 2 },
         { titulo: "Financeiro", itens: [{ titulo: "Comissões", fase: 3 }] },
@@ -57,6 +64,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
       return [
         { titulo: "Início", href: base },
         leads,
+        preCadastros,
         disponibilidade,
         { titulo: "Equipe", href: `${base}/equipe` },
         { titulo: "Reservas", fase: 2 },
@@ -76,7 +84,15 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
             { titulo: "Correspondentes", fase: 3 },
           ],
         },
-        { titulo: "Venda", itens: [{ titulo: "Reservas", fase: 2 }, { titulo: "Comissões", fase: 3 }] },
+        {
+          titulo: "Venda",
+          itens: [
+            { titulo: "Pré-cadastros", href: `${base}/pre-cadastros` },
+            { titulo: "Pré-cadastros (kanban)", href: `${base}/pre-cadastros/kanban` },
+            { titulo: "Reservas", fase: 2 },
+            { titulo: "Comissões", fase: 3 },
+          ],
+        },
         agenda,
         {
           titulo: "Configurações",
@@ -87,7 +103,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
       return [
         { titulo: "Início", href: base },
         disponibilidade,
-        { titulo: "Pré-cadastros", fase: 3 },
+        preCadastros,
         { titulo: "Repasses", fase: 3 },
       ];
     case "PDV":
