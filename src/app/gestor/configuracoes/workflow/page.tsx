@@ -43,6 +43,7 @@ export default async function WorkflowPage() {
         ))}
       </div>
       <EditorWorkflow
+        key={JSON.stringify(situacoes)}
         processo="LEAD"
         situacoes={situacoes.map((s) => ({
           id: s.id,

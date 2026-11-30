@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -74,8 +74,6 @@ export function EditorWorkflow({ processo, situacoes }: { processo: "LEAD"; situ
   const [form, setForm] = useState<Form | null>(null);
   const [pendente, startTransition] = useTransition();
   const sensores = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
-
-  useEffect(() => setLista(situacoes), [situacoes]);
 
   function aoSoltar(e: DragEndEvent) {
     if (!e.over || e.active.id === e.over.id) return;
