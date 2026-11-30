@@ -66,7 +66,7 @@ export function SeletorSituacao({
       <Dialog open={!!cancela} onOpenChange={(o) => !o && setCancela(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{entidade === "Reserva" ? "Motivo do cancelamento" : entidade === "PreCadastro" ? "Parecer da reprovação" : "Motivo da perda"}</DialogTitle>
+            <DialogTitle>{entidade === "PreCadastro" ? "Parecer da reprovação" : entidade === "Lead" ? "Motivo da perda" : "Motivo do cancelamento"}</DialogTitle>
           </DialogHeader>
           <Input autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} aria-label="Motivo" />
           <DialogFooter>

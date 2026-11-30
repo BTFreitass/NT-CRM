@@ -3,7 +3,7 @@ import { CAMPOS_POR_PROCESSO } from "./workflow.campos";
 
 export const PROCESSOS = ["LEAD", "PRECADASTRO", "RESERVA", "COMISSAO", "REPASSE", "ATENDIMENTO", "ASSISTENCIA"] as const;
 /** Processos com workflow configurável nesta fase. */
-export const PROCESSOS_ATIVOS = ["LEAD", "PRECADASTRO", "RESERVA"] as const;
+export const PROCESSOS_ATIVOS = ["LEAD", "PRECADASTRO", "RESERVA", "REPASSE", "COMISSAO"] as const;
 
 export const situacaoSchema = z
   .object({
