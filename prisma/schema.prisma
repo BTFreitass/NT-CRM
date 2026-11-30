@@ -128,16 +128,37 @@ enum TipoPesquisa {
   ASSISTENCIA
 }
 
+enum StatusAssinatura {
+  TRIAL
+  ATIVA
+  INADIMPLENTE
+  CANCELADA
+}
+
+enum StatusFatura {
+  ABERTA
+  PAGA
+  VENCIDA
+  CANCELADA
+}
+
 // ───────────────────────── Empresa (tenant) ─────────────────────────
 
 model Empresa {
-  id       String      @id @default(cuid())
-  nome     String
-  slug     String      @unique
-  tipo     TipoEmpresa @default(IMOBILIARIA)
-  plano    String      @default("teste")
-  ativa    Boolean     @default(true)
-  criadoEm DateTime    @default(now())
+  id                    String           @id @default(cuid())
+  nome                  String
+  slug                  String           @unique
+  tipo                  TipoEmpresa      @default(IMOBILIARIA)
+  plano                 String           @default("teste")
+  statusAssinatura      StatusAssinatura @default(TRIAL)
+  trialAte              DateTime?
+  limiteUsuarios        Int              @default(10)
+  limiteLeads           Int              @default(500)
+  limiteEmpreendimentos Int              @default(5)
+  valorMensal           Decimal          @default(0) @db.Decimal(14, 2)
+  bloqueadaMotivo       String?
+  ativa                 Boolean          @default(true)
+  criadoEm              DateTime         @default(now())
 
   usuarios        Usuario[]
   imobiliarias    Imobiliaria[]
@@ -164,6 +185,7 @@ model Empresa {
   chamados           ChamadoAssistencia[]
   pesquisas          PesquisaSatisfacao[]
   analisesIA         AnaliseIA[]
+  faturasSaaS        FaturaSaaS[]
 }
 
 // ───────────────────────── Usuários e parceiros ─────────────────────────
@@ -1154,4 +1176,24 @@ model AnaliseIA {
   usuario Usuario? @relation(fields: [usuarioId], references: [id])
 
   @@index([empresaId, tipo, criadoEm])
+}
+
+
+// ───────────────────────── SaaS: planos e cobrança recorrente ─────────────────────────
+
+model FaturaSaaS {
+  id            String       @id @default(cuid())
+  empresaId     String
+  competencia   String
+  plano         String
+  valor         Decimal      @db.Decimal(14, 2)
+  vencimento    DateTime
+  status        StatusFatura @default(ABERTA)
+  linkPagamento String?
+  pagoEm        DateTime?
+  criadoEm      DateTime     @default(now())
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@index([empresaId, status, vencimento])
 }

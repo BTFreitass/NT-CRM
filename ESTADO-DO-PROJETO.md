@@ -68,14 +68,12 @@ Todas as 5 fases planejadas foram concluídas! Os próximos passos recomendados 
 
 ---
 
-## 💡 Recomendado antes de vender para outras empresas
-Não estava na especificação original, mas é necessário para cobrar mensalidade:
-
-1. **Área de planos e cobrança** — planos, limites por empresa, cobrança recorrente e bloqueio por inadimplência
-2. **Importação de dados** (planilha) para quem vem de outro CRM
-3. **Cadastro de nova empresa (onboarding)** sem precisar de técnico
-4. **Jurídico e segurança** — contrato SaaS, termos de uso, política de privacidade (LGPD), rotina de backup
-5. **Piloto** — usar 2 a 3 meses na própria imobiliária antes de vender
+## 💡 Preparação para SaaS (comercialização)
+1. ✅ **Área de planos e cobrança** (`/gestor/configuracoes/plano`) — planos, limites por empresa, faturas e controle de inadimplência
+2. ✅ **Importação de dados** (`/gestor/leads/importar`) — upload/colagem de planilhas CSV com deduplicação e roleta
+3. ✅ **Cadastro de nova empresa (onboarding)** (`/cadastro`) — criação self-service com trial de 14 dias, workflow e contrato padrão
+4. ⏳ **Jurídico e segurança** — contrato SaaS, termos de uso, política de privacidade (LGPD), rotina de backup
+5. ⏳ **Piloto** — usar 2 a 3 meses na própria imobiliária antes de vender
 
 ---
 

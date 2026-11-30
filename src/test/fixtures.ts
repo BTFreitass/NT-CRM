@@ -71,6 +71,7 @@ export type Cenario = Awaited<ReturnType<typeof criarCenario>>;
 export async function limparCenario(c: Cenario) {
   const ids = [c.empresas.empA.id, c.empresas.empB.id];
   const where = { empresaId: { in: ids } };
+  await prisma.faturaSaaS.deleteMany({ where });
   await prisma.analiseIA.deleteMany({ where });
   await prisma.pesquisaSatisfacao.deleteMany({ where });
   await prisma.chamadoAssistencia.deleteMany({ where });

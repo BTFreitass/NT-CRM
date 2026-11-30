@@ -102,7 +102,13 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
     case "GESTOR":
       return [
         { titulo: "Início", href: base },
-        leads,
+        {
+          titulo: "Leads",
+          itens: [
+            ...(leads.itens ?? []),
+            { titulo: "Importar planilha (CSV)", href: `${base}/leads/importar` },
+          ],
+        },
         disponibilidade,
         {
           titulo: "Cadastros",
@@ -146,6 +152,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
             { titulo: "Filas e roleta", href: `${base}/configuracoes/distribuicao` },
             { titulo: "Webhooks e vencimentos", href: `${base}/configuracoes/webhooks` },
             { titulo: "Integrações", href: `${base}/configuracoes/integracoes` },
+            { titulo: "Plano e cobrança", href: `${base}/configuracoes/plano` },
           ],
         },
       ];
