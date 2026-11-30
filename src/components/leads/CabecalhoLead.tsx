@@ -15,6 +15,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BotaoPreCadastro } from "./BotaoPreCadastro";
 
 type Lead = {
   id: string;
@@ -43,9 +44,13 @@ export function CabecalhoLead({
   situacoes,
   corretores,
   agora,
+  base,
+  renda,
 }: {
   perfil: Perfil;
   agora: number;
+  base: string;
+  renda: string;
   lead: Lead;
   situacoes: { id: string; nome: string; cor: string; cancela: boolean }[];
   corretores: { id: string; nome: string }[] | null;
@@ -156,6 +161,7 @@ export function CabecalhoLead({
         </div>
 
         <div className="flex flex-wrap gap-2 border-t pt-3">
+          {perfil !== "CORRESPONDENTE" && <BotaoPreCadastro perfil={perfil} base={base} leadId={lead.id} renda={renda} />}
           {corretores && (
             <Button
               variant="outline"

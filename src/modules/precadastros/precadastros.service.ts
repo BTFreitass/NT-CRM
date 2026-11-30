@@ -1,0 +1,182 @@
+import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
+import { prisma } from "@/lib/prisma";
+import { ErroNegocio } from "@/lib/result";
+import { escopoLead, escopoPreCadastro, type Contexto } from "@/lib/scope";
+import { PAINEIS } from "@/lib/paineis";
+import { registrarDiferencas, registrarHistorico, listarHistorico } from "@/modules/historico/historico.service";
+import { notificar } from "@/modules/notificacoes/notificacoes.service";
+import { listarSituacoes } from "@/modules/workflow/workflow.service";
+import { sincronizarLead } from "@/modules/reservas/reservas.efeitos";
+import { checklistDocumentos, listarDocumentos, podeAvaliarDocumentos } from "@/modules/documentos/documentos.service";
+import { opcoesEmpreendimentos } from "@/modules/empreendimentos/empreendimentos.service";
+import { dadosPreCadastroSchema, filtroPreCadastrosSchema, novoPreCadastroSchema, parecerSchema } from "./precadastros.schema";
+
+export const POR_PAGINA = 25;
+export const podeDarParecer = (ctx: Contexto) => ctx.perfil === "GESTOR" || ctx.perfil === "CORRESPONDENTE";
+
+function wherePre(ctx: Contexto, f: { q?: string; situacao?: string; empreendimento?: string }): Prisma.PreCadastroWhereInput {
+  const and: Prisma.PreCadastroWhereInput[] = [escopoPreCadastro(ctx)];
+  if (f.q) {
+    const dig = f.q.replace(/\D/g, "");
+    and.push({ pessoa: { OR: [{ nome: { contains: f.q, mode: "insensitive" } }, ...(dig.length >= 4 ? [{ cpf: { contains: dig } }, { telefone: { contains: dig } }] : [])] } });
+  }
+  if (f.situacao) and.push({ situacaoId: f.situacao });
+  if (f.empreendimento) and.push({ empreendimentoId: f.empreendimento });
+  return { AND: and };
+}
+
+const incluirLista = {
+  pessoa: { select: { nome: true, cpf: true, telefone: true } },
+  situacao: { select: { nome: true, cor: true, finaliza: true, cancela: true } },
+  empreendimento: { select: { nome: true } },
+  corretor: { select: { nome: true } },
+  correspondente: { select: { razaoSocial: true } },
+} as const;
+
+export async function listarPreCadastros(ctx: Contexto, filtro: unknown) {
+  const f = filtroPreCadastrosSchema.parse(filtro);
+  const where = wherePre(ctx, f);
+  const [itens, total] = await Promise.all([
+    prisma.preCadastro.findMany({ where, include: incluirLista, orderBy: { criadoEm: "desc" }, skip: (f.pagina - 1) * POR_PAGINA, take: POR_PAGINA }),
+    prisma.preCadastro.count({ where }),
+  ]);
+  return { itens, total, pagina: f.pagina, porPagina: POR_PAGINA };
+}
+
+export async function quadroPreCadastros(ctx: Contexto, filtro: unknown) {
+  const f = filtroPreCadastrosSchema.parse(filtro);
+  const situacoes = await listarSituacoes(ctx, "PRECADASTRO");
+  const base = wherePre(ctx, { ...f, situacao: undefined });
+  return Promise.all(
+    situacoes.map(async (s) => {
+      const where = { AND: [base, { situacaoId: s.id }] };
+      const [itens, total] = await Promise.all([
+        prisma.preCadastro.findMany({ where, include: incluirLista, orderBy: { atualizadoEm: "desc" }, take: 100 }),
+        prisma.preCadastro.count({ where }),
+      ]);
+      return { situacao: s, itens, total };
+    }),
+  );
+}
+
+/** Correspondentes associados ao empreendimento (ou todos da empresa, se não houver associação). */
+export async function opcoesCorrespondentes(ctx: Contexto, empreendimentoId?: string) {
+  const associados = empreendimentoId
+    ? await prisma.correspondente.findMany({ where: { empresaId: ctx.empresaId, ativo: true, empreendimentos: { some: { empreendimentoId } } }, select: { id: true, razaoSocial: true }, orderBy: { razaoSocial: "asc" } })
+    : [];
+  if (associados.length) return associados;
+  return prisma.correspondente.findMany({ where: { empresaId: ctx.empresaId, ativo: true }, select: { id: true, razaoSocial: true }, orderBy: { razaoSocial: "asc" } });
+}
+
+export async function criarPreCadastro(ctx: Contexto, dados: unknown) {
+  if (!["GESTOR", "IMOBILIARIA", "CORRETOR"].includes(ctx.perfil)) throw new ErroNegocio("Seu perfil não cria pré-cadastros.");
+  const d = novoPreCadastroSchema.parse(dados);
+  const lead = await prisma.lead.findFirst({ where: { AND: [escopoLead(ctx), { id: d.leadId }] }, include: { pessoa: true } });
+  if (!lead) throw new ErroNegocio("Lead não encontrado ou sem permissão.");
+  if (!lead.pessoa.cpf) throw new ErroNegocio("Preencha o CPF do cliente (aba Dados do lead) antes de criar o pré-cadastro.");
+  if (!lead.corretorId) throw new ErroNegocio("O lead precisa ter um corretor responsável.");
+  const empreendimentoId = d.empreendimentoId || lead.empreendimentoId;
+  if (!empreendimentoId || !(await opcoesEmpreendimentos(ctx)).some((e) => e.id === empreendimentoId)) throw new ErroNegocio("Escolha um empreendimento válido.");
+  const aberto = await prisma.preCadastro.findFirst({ where: { leadId: lead.id, situacao: { finaliza: false, cancela: false } } });
+  if (aberto) throw new ErroNegocio("Este lead já tem um pré-cadastro em andamento.");
+
+  let correspondenteId = d.correspondenteId ?? null;
+  const correspondentes = await opcoesCorrespondentes(ctx, empreendimentoId);
+  if (correspondenteId && !correspondentes.some((c) => c.id === correspondenteId)) throw new ErroNegocio("Correspondente inválido.");
+  if (!correspondenteId && correspondentes.length === 1) correspondenteId = correspondentes[0].id;
+
+  const [primeira] = await listarSituacoes(ctx, "PRECADASTRO");
+  if (!primeira) throw new ErroNegocio("Configure as situações de pré-cadastro no workflow.");
+
+  return prisma.$transaction(async (tx) => {
+    const pc = await tx.preCadastro.create({
+      data: {
+        empresaId: ctx.empresaId,
+        pessoaId: lead.pessoaId,
+        leadId: lead.id,
+        empreendimentoId,
+        corretorId: lead.corretorId!,
+        correspondenteId,
+        situacaoId: primeira.id,
+        rendaComprovada: d.rendaComprovada,
+        fgts: d.fgts,
+        entradaDisponivel: d.entradaDisponivel,
+        banco: d.banco ?? null,
+        observacoes: d.observacoes ?? null,
+      },
+    });
+    if (!lead.pessoa.rendaFamiliar) await tx.pessoa.update({ where: { id: lead.pessoaId }, data: { rendaFamiliar: d.rendaComprovada } });
+    await registrarHistorico(tx, ctx, "PreCadastro", pc.id, "criado", null, primeira.nome);
+    await registrarHistorico(tx, ctx, "Lead", lead.id, "pré-cadastro criado", null, primeira.nome);
+    await sincronizarLead(tx, ctx, lead.id, { nome: "Pré-cadastro" });
+    if (lead.corretorId !== ctx.usuarioId) {
+      await notificar(tx, { empresaId: ctx.empresaId, usuarioId: lead.corretorId!, titulo: "Pré-cadastro criado", texto: lead.pessoa.nome, link: `${PAINEIS.CORRETOR.rota}/pre-cadastros/${pc.id}` });
+    }
+    return pc.id;
+  });
+}
+
+async function preNoEscopo(ctx: Contexto, id: string) {
+  const pc = await prisma.preCadastro.findFirst({ where: { AND: [escopoPreCadastro(ctx), { id }] } });
+  if (!pc) throw new ErroNegocio("Pré-cadastro não encontrado ou sem permissão.");
+  return pc;
+}
+
+export async function atualizarPreCadastro(ctx: Contexto, id: string, dados: unknown) {
+  const d = dadosPreCadastroSchema.parse(dados);
+  const atual = await preNoEscopo(ctx, id);
+  if (d.correspondenteId && !(await opcoesCorrespondentes(ctx, atual.empreendimentoId)).some((c) => c.id === d.correspondenteId)) throw new ErroNegocio("Correspondente inválido.");
+  const novo = { ...d, correspondenteId: d.correspondenteId ?? null, banco: d.banco ?? null, observacoes: d.observacoes ?? null };
+  await prisma.$transaction(async (tx) => {
+    await registrarDiferencas(tx, ctx, "PreCadastro", id, atual, novo);
+    await tx.preCadastro.update({ where: { id }, data: novo });
+  });
+}
+
+export async function registrarParecer(ctx: Contexto, id: string, dados: unknown) {
+  if (!podeDarParecer(ctx)) throw new ErroNegocio("Somente o gestor ou o correspondente registram o parecer.");
+  const d = parecerSchema.parse(dados);
+  const atual = await preNoEscopo(ctx, id);
+  const novo = { ...d, parecer: d.parecer ?? null };
+  await prisma.$transaction(async (tx) => {
+    await registrarDiferencas(tx, ctx, "PreCadastro", id, atual, novo);
+    await tx.preCadastro.update({ where: { id }, data: novo });
+    if (atual.corretorId !== ctx.usuarioId) {
+      await notificar(tx, { empresaId: ctx.empresaId, usuarioId: atual.corretorId, titulo: "Parecer de crédito atualizado", texto: d.parecer ?? "Valores do financiamento atualizados.", link: `${PAINEIS.CORRETOR.rota}/pre-cadastros/${id}` });
+    }
+  });
+}
+
+export async function fichaPreCadastro(ctx: Contexto, id: string) {
+  const pc = await prisma.preCadastro.findFirst({
+    where: { AND: [escopoPreCadastro(ctx), { id }] },
+    include: {
+      pessoa: true,
+      lead: { select: { id: true } },
+      situacao: true,
+      empreendimento: { select: { id: true, nome: true } },
+      corretor: { select: { nome: true, telefone: true } },
+      correspondente: { select: { id: true, razaoSocial: true } },
+      reservas: { select: { id: true, unidade: { select: { numero: true } }, situacao: { select: { nome: true } } } },
+    },
+  });
+  if (!pc) return null;
+  const [situacoes, documentos, checklist, historico, correspondentes] = await Promise.all([
+    listarSituacoes(ctx, "PRECADASTRO"),
+    listarDocumentos(ctx, "PreCadastro", id),
+    checklistDocumentos(ctx, "PreCadastro", id),
+    listarHistorico(ctx, "PreCadastro", id),
+    opcoesCorrespondentes(ctx, pc.empreendimentoId),
+  ]);
+  return { pc, situacoes, documentos, checklist, historico, correspondentes, podeAvaliar: podeAvaliarDocumentos(ctx, "PreCadastro"), podeParecer: podeDarParecer(ctx) };
+}
+
+/** Pré-cadastros aprovados do cliente (para vincular à reserva). */
+export async function preCadastrosAprovadosDaPessoa(ctx: Contexto, pessoaId: string) {
+  return prisma.preCadastro.findMany({
+    where: { AND: [escopoPreCadastro(ctx), { pessoaId, situacao: { finaliza: true } }] },
+    select: { id: true, valorFinanciamento: true, banco: true, criadoEm: true },
+    orderBy: { criadoEm: "desc" },
+  });
+}

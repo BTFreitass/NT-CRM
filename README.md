@@ -7,7 +7,7 @@ Contexto completo, regras de arquitetura e roadmap em [`CLAUDE.md`](./CLAUDE.md)
 - Produção: https://nt-crm-eight.vercel.app (deploy automático a cada merge no `main`)
 - Stack: Next.js 16 · TypeScript · Tailwind + shadcn/ui · Prisma 7 + PostgreSQL · Auth.js v5 · Vitest · Playwright
 
-## O que existe (Fase 1)
+## O que existe (Fases 1 e 2)
 
 | Módulo | Onde |
 |---|---|
@@ -21,6 +21,12 @@ Contexto completo, regras de arquitetura e roadmap em [`CLAUDE.md`](./CLAUDE.md)
 | Início com contadores, ranking de corretores, calculadora PRICE/SAC | Início |
 | Usuários e imobiliárias / equipe da imobiliária | Gestor → Cadastros, Imobiliária → Equipe |
 | Busca global (Alt+G), notificações, tema claro/escuro | Barra superior |
+| Tabelas de preço (vigência, séries, preço em lote, reajuste) | Gestor → Venda → Tabelas de preço; consulta em Disponibilidade |
+| Pré-cadastro / análise de crédito (documentos, parecer, kanban) | Pré-cadastros; criado pela ficha do lead |
+| Reserva a partir da unidade (assistente, aprovação, parcelas, documentos) | Espelho → Iniciar reserva; Reservas |
+| Contratos por modelo (variáveis, impressão, assinatura) | Ficha da reserva → Contratos; Gestor → Venda → Modelos de contrato |
+| Funil de vendas (período, origem, corretor, VGV) | Leads → Funil de vendas |
+| Workflow de pré-cadastro e reserva (perfis, campos e documentos obrigatórios) | Gestor → Configurações → Workflow |
 
 ## Rodar localmente
 
@@ -65,4 +71,6 @@ O projeto `nt-crm` na Vercel usa a integração Supabase (região São Paulo). O
 `vercel-build` aplica as migrations, roda o seed só se o banco estiver vazio e faz o build.
 O banco é lido de `DATABASE_URL` ou das variáveis da integração (`POSTGRES_URL`,
 `POSTGRES_URL_NON_POOLING`); a chave de sessão vem de `AUTH_SECRET` ou é derivada do
-segredo do Supabase.
+segredo do Supabase. Os documentos vão para o Supabase Storage (bucket privado
+`documentos`, criado automaticamente) usando `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY`;
+sem essas variáveis (desenvolvimento) ficam na pasta local `.uploads/`.

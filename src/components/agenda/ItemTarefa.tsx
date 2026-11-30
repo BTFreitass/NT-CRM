@@ -32,7 +32,7 @@ export function ItemTarefa({ t, perfil, base, mostrarData = false, mostrarRespon
           {mostrarResponsavel && ` · ${t.responsavel.nome}`}
         </p>
         {t.lead && (
-          <Link href={`${base}/leads/${t.lead.id}`} className="text-xs text-primary hover:underline">
+          <Link href={`${base}/leads/${t.lead.id}`} className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
             {t.lead.pessoa.nome}
           </Link>
         )}

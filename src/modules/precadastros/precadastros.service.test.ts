@@ -1,0 +1,73 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { prisma } from "@/lib/prisma";
+import { criarCenario, limparCenario, type Cenario } from "@/test/fixtures";
+import { mover } from "@/modules/workflow/workflow.service";
+import { enviarDocumento, avaliarDocumento } from "@/modules/documentos/documentos.service";
+import { criarPreCadastro, listarPreCadastros, registrarParecer } from "./precadastros.service";
+
+let c: Cenario;
+const sit: Record<string, string> = {};
+
+beforeAll(async () => {
+  c = await criarCenario();
+  const E = c.empresas.empA.id;
+  const emp = await prisma.empreendimento.create({ data: { empresaId: E, nome: "Emp PC", cidade: "Aracaju", uf: "SE", imobiliarias: { create: { imobiliariaId: c.usuarios.gerenteX.imobiliariaId! } } } });
+  const corr = await prisma.correspondente.create({ data: { empresaId: E, razaoSocial: "CCA Teste", cnpj: `9${Date.now()}`, empreendimentos: { create: { empreendimentoId: emp.id } } } });
+  await prisma.usuario.update({ where: { id: c.usuarios.gestorA.id }, data: { correspondenteId: corr.id } });
+  await prisma.lead.updateMany({ where: { id: { in: [c.leads.lead1.id, c.leads.lead2.id] } }, data: { empreendimentoId: emp.id } });
+  await prisma.workflowSituacao.create({ data: { empresaId: E, processo: "LEAD", nome: "Pré-cadastro", ordem: 5 } });
+  const defs = [
+    { nome: "Nova avaliação" },
+    { nome: "Aguardando correspondente", campos: ["correspondenteId"], docs: ["Comprovante de renda"] },
+    { nome: "Aprovado", finaliza: true, campos: ["parecer", "valorFinanciamento"], perfis: ["CORRESPONDENTE", "GESTOR"] },
+  ];
+  for (const [i, d] of defs.entries()) {
+    const s = await prisma.workflowSituacao.create({
+      data: { empresaId: E, processo: "PRECADASTRO", nome: d.nome, ordem: i, finaliza: !!d.finaliza, camposObrigatorios: d.campos ?? [], documentosObrigatorios: d.docs ?? [], perfisPermitidos: (d.perfis ?? []) as never },
+    });
+    sit[d.nome] = s.id;
+  }
+});
+afterAll(async () => {
+  await limparCenario(c);
+});
+
+describe("pré-cadastro", () => {
+  it("exige CPF do cliente", async () => {
+    await expect(criarPreCadastro(c.ctx.corretor1, { leadId: c.leads.lead1.id, rendaComprovada: "5.000" })).rejects.toThrow("CPF");
+  });
+
+  let pcId = "";
+  it("cria com correspondente automático e leva o lead para 'Pré-cadastro'", async () => {
+    await prisma.pessoa.update({ where: { id: c.leads.lead1.pessoaId }, data: { cpf: "52998224725" } });
+    pcId = await criarPreCadastro(c.ctx.corretor1, { leadId: c.leads.lead1.id, rendaComprovada: "5.000,00", fgts: "10.000" });
+    const pc = await prisma.preCadastro.findUniqueOrThrow({ where: { id: pcId } });
+    expect(pc.correspondenteId).not.toBeNull();
+    expect(Number(pc.rendaComprovada)).toBe(5000);
+    const lead = await prisma.lead.findUniqueOrThrow({ where: { id: c.leads.lead1.id }, include: { situacao: true } });
+    expect(lead.situacao.nome).toBe("Pré-cadastro");
+    await expect(criarPreCadastro(c.ctx.corretor1, { leadId: c.leads.lead1.id, rendaComprovada: 1 })).rejects.toThrow("já tem um pré-cadastro");
+  });
+
+  it("escopo: outro corretor não vê; imobiliária vê", async () => {
+    expect((await listarPreCadastros(c.ctx.corretor2, {})).total).toBe(0);
+    expect((await listarPreCadastros(c.ctx.gerenteX, {})).total).toBe(1);
+  });
+
+  it("documento obrigatório bloqueia a situação até ser enviado", async () => {
+    await expect(mover(c.ctx.corretor1, "PreCadastro", pcId, sit["Aguardando correspondente"])).rejects.toThrow("envie os documentos: Comprovante de renda");
+    const arquivo = new File([new Uint8Array([37, 80, 68, 70])], "renda.pdf", { type: "application/pdf" });
+    const doc = await enviarDocumento(c.ctx.corretor1, "PreCadastro", pcId, "Comprovante de renda", arquivo);
+    await mover(c.ctx.corretor1, "PreCadastro", pcId, sit["Aguardando correspondente"]);
+    await expect(avaliarDocumento(c.ctx.corretor1, doc.id, "RECUSADO", "ilegível")).rejects.toThrow("não avalia");
+  });
+
+  it("aprovação: só gestor/correspondente, exige parecer e valor financiado", async () => {
+    await expect(mover(c.ctx.corretor1, "PreCadastro", pcId, sit["Aprovado"])).rejects.toThrow("Seu perfil não pode");
+    await expect(mover(c.ctx.gestorA, "PreCadastro", pcId, sit["Aprovado"])).rejects.toThrow("Parecer");
+    await expect(registrarParecer(c.ctx.corretor1, pcId, { parecer: "ok" })).rejects.toThrow("Somente o gestor");
+    await registrarParecer(c.ctx.gestorA, pcId, { parecer: "Aprovado SBPE", valorFinanciamento: "200.000", prazoMeses: 360, taxaJuros: "8,5" });
+    await mover(c.ctx.gestorA, "PreCadastro", pcId, sit["Aprovado"]);
+    await expect(mover(c.ctx.gestorA, "PreCadastro", pcId, sit["Nova avaliação"])).rejects.toThrow("não pode mais mudar");
+  });
+});

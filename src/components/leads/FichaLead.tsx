@@ -28,6 +28,8 @@ export async function FichaLead({ perfil, id, aba }: { perfil: Perfil; id: strin
       <CabecalhoLead
         perfil={perfil}
         agora={agora}
+        base={base}
+        renda={p.rendaFamiliar ? String(Number(p.rendaFamiliar)).replace(".", ",") : ""}
         lead={{
           id: lead.id,
           nome: p.nome,

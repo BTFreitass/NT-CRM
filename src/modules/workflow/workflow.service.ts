@@ -2,11 +2,12 @@ import "server-only";
 import type { Processo } from "@/generated/prisma/enums";
 import { prisma, type Tx } from "@/lib/prisma";
 import { ErroNegocio } from "@/lib/result";
-import { escopoLead, type Contexto } from "@/lib/scope";
+import { escopoLead, escopoPreCadastro, escopoReserva, type Contexto } from "@/lib/scope";
 import { PAINEIS } from "@/lib/paineis";
 import { registrarDiferencas, registrarHistorico } from "@/modules/historico/historico.service";
 import { notificar } from "@/modules/notificacoes/notificacoes.service";
-import { camposFaltando, mensagemCamposFaltando } from "./workflow.campos";
+import { camposFaltando, documentosFaltando, mensagemCamposFaltando, mensagemDocumentosFaltando } from "./workflow.campos";
+import { aplicarEfeitosReserva } from "@/modules/reservas/reservas.efeitos";
 import { podeConfigurarWorkflow } from "./workflow.policy";
 import { situacaoSchema, type SituacaoInput } from "./workflow.schema";
 
@@ -22,9 +23,9 @@ export async function listarSituacoesComUso(ctx: Contexto, processo: Processo) {
   const situacoes = await prisma.workflowSituacao.findMany({
     where: { empresaId: ctx.empresaId, processo },
     orderBy: { ordem: "asc" },
-    include: { _count: { select: { leads: true } } },
+    include: { _count: { select: { leads: true, preCadastros: true, reservas: true } } },
   });
-  return situacoes.map(({ _count, ...s }) => ({ ...s, emUso: _count.leads }));
+  return situacoes.map(({ _count, ...s }) => ({ ...s, emUso: _count.leads + _count.preCadastros + _count.reservas }));
 }
 
 function exigirGestor(ctx: Contexto) {
@@ -60,6 +61,8 @@ export async function atualizarSituacao(ctx: Contexto, id: string, dados: Situac
       finaliza: d.finaliza,
       cancela: d.cancela,
       camposObrigatorios: d.camposObrigatorios,
+      documentosObrigatorios: d.documentosObrigatorios,
+      perfisPermitidos: d.perfisPermitidos,
     };
     await tx.workflowSituacao.update({ where: { id }, data: novo });
     await registrarDiferencas(
@@ -67,8 +70,8 @@ export async function atualizarSituacao(ctx: Contexto, id: string, dados: Situac
       ctx,
       "WorkflowSituacao",
       id,
-      { ...atual, camposObrigatorios: atual.camposObrigatorios.join(",") },
-      { ...novo, camposObrigatorios: novo.camposObrigatorios.join(",") },
+      { ...atual, camposObrigatorios: atual.camposObrigatorios.join(","), documentosObrigatorios: atual.documentosObrigatorios.join(","), perfisPermitidos: atual.perfisPermitidos.join(",") },
+      { ...novo, camposObrigatorios: novo.camposObrigatorios.join(","), documentosObrigatorios: novo.documentosObrigatorios.join(","), perfisPermitidos: novo.perfisPermitidos.join(",") },
     );
   });
 }
@@ -86,11 +89,12 @@ export async function excluirSituacao(ctx: Contexto, id: string) {
   exigirGestor(ctx);
   const s = await prisma.workflowSituacao.findFirst({
     where: { id, empresaId: ctx.empresaId },
-    include: { _count: { select: { leads: true } } },
+    include: { _count: { select: { leads: true, preCadastros: true, reservas: true } } },
   });
   if (!s) throw new ErroNegocio("Situação não encontrada.");
-  if (s._count.leads > 0) {
-    throw new ErroNegocio(`Não dá para excluir "${s.nome}": ${s._count.leads} lead(s) estão nela. Mova-os antes.`);
+  const emUso = s._count.leads + s._count.preCadastros + s._count.reservas;
+  if (emUso > 0) {
+    throw new ErroNegocio(`Não dá para excluir "${s.nome}": ${emUso} registro(s) estão nela. Mova-os antes.`);
   }
   await prisma.$transaction(async (tx) => {
     await tx.workflowSituacao.delete({ where: { id } });
@@ -98,44 +102,78 @@ export async function excluirSituacao(ctx: Contexto, id: string) {
   });
 }
 
+export type EntidadeWorkflow = "Lead" | "PreCadastro" | "Reserva";
+
 /**
- * Muda a situação de um registro. Valida escopo, processo e campos obrigatórios,
- * grava histórico, atualiza o vencimento pelo prazo da situação e notifica o responsável.
+ * Muda a situação de um registro. Valida escopo, processo, perfil permitido, campos e
+ * documentos obrigatórios, grava histórico, atualiza o vencimento pelo prazo da situação,
+ * aplica os efeitos do processo e notifica o responsável.
  */
-export async function mover(ctx: Contexto, entidade: "Lead", id: string, situacaoId: string) {
-  if (entidade !== "Lead") throw new ErroNegocio("Processo ainda não suportado.");
-  return prisma.$transaction((tx) => moverLeadNaTransacao(tx, ctx, id, situacaoId));
+export async function mover(ctx: Contexto, entidade: EntidadeWorkflow, id: string, situacaoId: string) {
+  return prisma.$transaction((tx) => moverNaTransacao(tx, ctx, entidade, id, situacaoId));
 }
 
-/** Mesmo que mover(), mas dentro de uma transação já aberta. */
+/** Compatibilidade: move um lead dentro de uma transação já aberta. */
 export async function moverLeadNaTransacao(tx: Tx, ctx: Contexto, id: string, situacaoId: string) {
-  const lead = await tx.lead.findFirst({
-    where: { AND: [escopoLead(ctx), { id }] },
-    include: { pessoa: true, situacao: true },
-  });
-  if (!lead) throw new ErroNegocio("Lead não encontrado ou sem permissão.");
+  return moverNaTransacao(tx, ctx, "Lead", id, situacaoId);
+}
 
-  const destino = await tx.workflowSituacao.findFirst({
-    where: { id: situacaoId, empresaId: ctx.empresaId, processo: "LEAD", ativa: true },
-  });
+const PROCESSO_DA_ENTIDADE = { Lead: "LEAD", PreCadastro: "PRECADASTRO", Reserva: "RESERVA" } as const;
+const ROTA_DA_ENTIDADE = { Lead: "leads", PreCadastro: "pre-cadastros", Reserva: "reservas" } as const;
+
+async function carregar(tx: Tx, ctx: Contexto, entidade: EntidadeWorkflow, id: string) {
+  if (entidade === "Lead") {
+    const r = await tx.lead.findFirst({ where: { AND: [escopoLead(ctx), { id }] }, include: { pessoa: true, situacao: true } });
+    return r && { registro: r, situacao: r.situacao, responsavelId: r.corretorId, nome: r.pessoa.nome };
+  }
+  if (entidade === "PreCadastro") {
+    const r = await tx.preCadastro.findFirst({ where: { AND: [escopoPreCadastro(ctx), { id }] }, include: { pessoa: true, situacao: true } });
+    return r && { registro: r, situacao: r.situacao, responsavelId: r.corretorId, nome: r.pessoa.nome };
+  }
+  const r = await tx.reserva.findFirst({ where: { AND: [escopoReserva(ctx), { id }] }, include: { pessoa: true, situacao: true } });
+  return r && { registro: r, situacao: r.situacao, responsavelId: r.corretorId, nome: r.pessoa.nome };
+}
+
+export async function moverNaTransacao(tx: Tx, ctx: Contexto, entidade: EntidadeWorkflow, id: string, situacaoId: string) {
+  const processo = PROCESSO_DA_ENTIDADE[entidade];
+  const atual = await carregar(tx, ctx, entidade, id);
+  if (!atual) throw new ErroNegocio("Registro não encontrado ou sem permissão.".replace("Registro", entidade === "Lead" ? "Lead" : entidade === "Reserva" ? "Reserva" : "Pré-cadastro"));
+
+  const destino = await tx.workflowSituacao.findFirst({ where: { id: situacaoId, empresaId: ctx.empresaId, processo, ativa: true } });
   if (!destino) throw new ErroNegocio("Situação de destino inválida.");
-  if (destino.id === lead.situacaoId) return { lead, mudou: false };
+  if (destino.id === atual.situacao.id) return { mudou: false };
+  if (atual.situacao.finaliza || (atual.situacao.cancela && entidade === "Reserva")) {
+    throw new ErroNegocio(`Este registro já está em "${atual.situacao.nome}" e não pode mais mudar de situação.`);
+  }
+  if (destino.perfisPermitidos.length && !destino.perfisPermitidos.includes(ctx.perfil)) {
+    throw new ErroNegocio(`Seu perfil não pode mover para "${destino.nome}".`);
+  }
 
-  const faltando = camposFaltando(lead as never, destino.camposObrigatorios);
+  const faltando = camposFaltando(atual.registro as never, destino.camposObrigatorios, processo);
   if (faltando.length) throw new ErroNegocio(mensagemCamposFaltando(destino.nome, faltando));
+  if (destino.documentosObrigatorios.length) {
+    const docs = await tx.documento.findMany({ where: { empresaId: ctx.empresaId, entidade, entidadeId: id }, select: { tipo: true, status: true } });
+    const faltamDocs = documentosFaltando(docs, destino.documentosObrigatorios);
+    if (faltamDocs.length) throw new ErroNegocio(mensagemDocumentosFaltando(destino.nome, faltamDocs));
+  }
 
-  const vencimentoEm = destino.prazoHoras ? new Date(Date.now() + destino.prazoHoras * 3_600_000) : null;
-  const atualizado = await tx.lead.update({ where: { id }, data: { situacaoId: destino.id, vencimentoEm } });
-  await registrarHistorico(tx, ctx, "Lead", id, "situacao", lead.situacao.nome, destino.nome);
+  const vencimento = destino.prazoHoras ? new Date(Date.now() + destino.prazoHoras * 3_600_000) : null;
+  if (entidade === "Lead") await tx.lead.update({ where: { id }, data: { situacaoId: destino.id, vencimentoEm: vencimento } });
+  if (entidade === "PreCadastro") await tx.preCadastro.update({ where: { id }, data: { situacaoId: destino.id } });
+  if (entidade === "Reserva") {
+    await tx.reserva.update({ where: { id }, data: { situacaoId: destino.id } });
+    await aplicarEfeitosReserva(tx, ctx, atual.registro as { id: string; unidadeId: string; leadId: string | null; aprovada: boolean }, destino);
+  }
+  await registrarHistorico(tx, ctx, entidade, id, "situacao", atual.situacao.nome, destino.nome);
 
-  if (lead.corretorId && lead.corretorId !== ctx.usuarioId) {
+  if (atual.responsavelId && atual.responsavelId !== ctx.usuarioId) {
     await notificar(tx, {
       empresaId: ctx.empresaId,
-      usuarioId: lead.corretorId,
-      titulo: `Lead movido para ${destino.nome}`,
-      texto: `${lead.pessoa.nome} saiu de "${lead.situacao.nome}".`,
-      link: `${PAINEIS.CORRETOR.rota}/leads/${id}`,
+      usuarioId: atual.responsavelId,
+      titulo: `${entidade === "Lead" ? "Lead" : entidade === "Reserva" ? "Reserva" : "Pré-cadastro"} movido para ${destino.nome}`,
+      texto: `${atual.nome} saiu de "${atual.situacao.nome}".`,
+      link: `${PAINEIS.CORRETOR.rota}/${ROTA_DA_ENTIDADE[entidade]}/${id}`,
     });
   }
-  return { lead: atualizado, mudou: true };
+  return { mudou: true };
 }

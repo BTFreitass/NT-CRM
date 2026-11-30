@@ -1,0 +1,129 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import type { StatusDocumento } from "@/generated/prisma/enums";
+import { prisma } from "@/lib/prisma";
+import { ErroNegocio } from "@/lib/result";
+import { escopoLead, escopoPreCadastro, escopoReserva, type Contexto } from "@/lib/scope";
+import { TAMANHO_MAXIMO, TIPOS_ACEITOS, apagarArquivo, nomeSeguro, salvarArquivo } from "@/lib/storage";
+import { registrarHistorico } from "@/modules/historico/historico.service";
+
+export type EntidadeDoc = "Lead" | "PreCadastro" | "Reserva";
+
+export const TIPOS_DOCUMENTO = [
+  "Documento de identidade",
+  "CPF",
+  "Comprovante de renda",
+  "Comprovante de residência",
+  "Certidão de estado civil",
+  "Extrato do FGTS",
+  "Declaração de IR",
+  "Carteira de trabalho",
+  "Ficha de reserva assinada",
+  "Comprovante do sinal",
+  "Contrato assinado",
+  "Outro",
+];
+
+/** Garante que o perfil enxerga o registro dono dos documentos. */
+export async function exigirAcessoEntidade(ctx: Contexto, entidade: EntidadeDoc, id: string) {
+  const achou =
+    entidade === "Lead"
+      ? await prisma.lead.findFirst({ where: { AND: [escopoLead(ctx), { id }] }, select: { id: true } })
+      : entidade === "PreCadastro"
+        ? await prisma.preCadastro.findFirst({ where: { AND: [escopoPreCadastro(ctx), { id }] }, select: { id: true } })
+        : await prisma.reserva.findFirst({ where: { AND: [escopoReserva(ctx), { id }] }, select: { id: true } });
+  if (!achou) throw new ErroNegocio("Registro não encontrado ou sem permissão.");
+}
+
+/** Quem pode aprovar/recusar documentos: gestor sempre; correspondente nos pré-cadastros. */
+export const podeAvaliarDocumentos = (ctx: Contexto, entidade: EntidadeDoc) =>
+  ctx.perfil === "GESTOR" || (ctx.perfil === "CORRESPONDENTE" && entidade === "PreCadastro");
+
+export async function listarDocumentos(ctx: Contexto, entidade: EntidadeDoc, entidadeId: string) {
+  await exigirAcessoEntidade(ctx, entidade, entidadeId);
+  return prisma.documento.findMany({
+    where: { empresaId: ctx.empresaId, entidade, entidadeId },
+    include: { enviadoPor: { select: { nome: true } } },
+    orderBy: { criadoEm: "desc" },
+  });
+}
+
+export async function enviarDocumento(ctx: Contexto, entidade: EntidadeDoc, entidadeId: string, tipo: string, arquivo: File) {
+  await exigirAcessoEntidade(ctx, entidade, entidadeId);
+  if (!tipo.trim()) throw new ErroNegocio("Escolha o tipo do documento.");
+  if (!arquivo || arquivo.size === 0) throw new ErroNegocio("Escolha um arquivo.");
+  if (arquivo.size > TAMANHO_MAXIMO) throw new ErroNegocio("Arquivo maior que 3,5 MB. Reduza a foto ou envie em PDF.");
+  if (arquivo.type && !TIPOS_ACEITOS.includes(arquivo.type)) throw new ErroNegocio("Formato não aceito. Envie PDF, JPG, PNG ou WEBP.");
+
+  const chave = `${ctx.empresaId}/${entidade}/${entidadeId}/${randomUUID()}-${nomeSeguro(arquivo.name)}`;
+  const ref = await salvarArquivo(chave, await arquivo.arrayBuffer(), arquivo.type || "application/octet-stream");
+  return prisma.$transaction(async (tx) => {
+    const d = await tx.documento.create({
+      data: {
+        empresaId: ctx.empresaId,
+        entidade,
+        entidadeId,
+        tipo: tipo.trim(),
+        nomeArquivo: arquivo.name.slice(0, 200),
+        url: ref,
+        tamanho: arquivo.size,
+        mimeType: arquivo.type || null,
+        enviadoPorId: ctx.usuarioId,
+      },
+    });
+    await registrarHistorico(tx, ctx, entidade, entidadeId, "documento enviado", null, `${d.tipo}: ${d.nomeArquivo}`);
+    return d;
+  });
+}
+
+export async function avaliarDocumento(ctx: Contexto, id: string, status: StatusDocumento, motivo?: string) {
+  const d = await prisma.documento.findFirst({ where: { id, empresaId: ctx.empresaId } });
+  if (!d) throw new ErroNegocio("Documento não encontrado.");
+  await exigirAcessoEntidade(ctx, d.entidade as EntidadeDoc, d.entidadeId);
+  if (!podeAvaliarDocumentos(ctx, d.entidade as EntidadeDoc)) throw new ErroNegocio("Seu perfil não avalia documentos aqui.");
+  if (status === "RECUSADO" && (motivo ?? "").trim().length < 3) throw new ErroNegocio("Informe o motivo da recusa.");
+  await prisma.$transaction(async (tx) => {
+    await tx.documento.update({ where: { id }, data: { status, motivoRecusa: status === "RECUSADO" ? motivo!.trim() : null } });
+    await registrarHistorico(tx, ctx, d.entidade, d.entidadeId, `documento ${d.tipo}`, d.status, status + (status === "RECUSADO" ? ` (${motivo})` : ""));
+  });
+}
+
+export async function excluirDocumento(ctx: Contexto, id: string) {
+  const d = await prisma.documento.findFirst({ where: { id, empresaId: ctx.empresaId } });
+  if (!d) throw new ErroNegocio("Documento não encontrado.");
+  await exigirAcessoEntidade(ctx, d.entidade as EntidadeDoc, d.entidadeId);
+  if (d.status === "OK" && ctx.perfil !== "GESTOR") throw new ErroNegocio("Documento já aprovado: só o gestor pode excluir.");
+  if (d.enviadoPorId !== ctx.usuarioId && ctx.perfil !== "GESTOR") throw new ErroNegocio("Só quem enviou (ou o gestor) pode excluir.");
+  await prisma.$transaction(async (tx) => {
+    await tx.documento.delete({ where: { id } });
+    await registrarHistorico(tx, ctx, d.entidade, d.entidadeId, "documento excluído", `${d.tipo}: ${d.nomeArquivo}`, null);
+  });
+  await apagarArquivo(d.url);
+}
+
+/** Documento para download, se o perfil enxerga o registro dono. */
+export async function documentoParaDownload(ctx: Contexto, id: string) {
+  const d = await prisma.documento.findFirst({ where: { id, empresaId: ctx.empresaId } });
+  if (!d) return null;
+  await exigirAcessoEntidade(ctx, d.entidade as EntidadeDoc, d.entidadeId);
+  return d;
+}
+
+/** Checklist: documentos exigidos por alguma situação do processo e o estado de cada um. */
+export async function checklistDocumentos(ctx: Contexto, entidade: "PreCadastro" | "Reserva", entidadeId: string) {
+  const processo = entidade === "PreCadastro" ? "PRECADASTRO" : "RESERVA";
+  const [situacoes, docs] = await Promise.all([
+    prisma.workflowSituacao.findMany({ where: { empresaId: ctx.empresaId, processo, ativa: true }, orderBy: { ordem: "asc" }, select: { nome: true, documentosObrigatorios: true } }),
+    prisma.documento.findMany({ where: { empresaId: ctx.empresaId, entidade, entidadeId }, select: { tipo: true, status: true } }),
+  ]);
+  const itens: { tipo: string; exigidoEm: string; status: "FALTA" | StatusDocumento }[] = [];
+  for (const s of situacoes) {
+    for (const tipo of s.documentosObrigatorios) {
+      if (itens.some((i) => i.tipo.toLowerCase() === tipo.toLowerCase())) continue;
+      const enviados = docs.filter((d) => d.tipo.toLowerCase() === tipo.toLowerCase());
+      const status = enviados.some((d) => d.status === "OK") ? "OK" : enviados.some((d) => d.status === "PENDENTE") ? "PENDENTE" : enviados.length ? "RECUSADO" : "FALTA";
+      itens.push({ tipo, exigidoEm: s.nome, status });
+    }
+  }
+  return itens;
+}

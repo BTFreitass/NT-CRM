@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ItemTarefa } from "@/components/agenda/ItemTarefa";
 import { Calculadora } from "./Calculadora";
+import { resumoReservas } from "@/modules/reservas/reservas.service";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const SIMULADORES = [
   ["Caixa", "https://www.caixa.gov.br/voce/habitacao/Paginas/default.aspx"],
@@ -26,12 +28,13 @@ export async function InicioPainel({ perfil }: { perfil: Perfil }) {
   const ctx = await exigirContexto(perfil);
   const base = PAINEIS[perfil].rota;
   const equipe = perfil !== "CORRETOR";
-  const [contadores, leads, tarefas, emps, ranking] = await Promise.all([
+  const [contadores, leads, tarefas, emps, ranking, reservas] = await Promise.all([
     contadoresLeads(ctx),
     ultimosLeads(ctx, 10),
     tarefasDoPainel(ctx),
     cardsEmpreendimentos(ctx),
     equipe ? rankingCorretores(ctx) : Promise.resolve([]),
+    resumoReservas(ctx),
   ]);
   const agora = agoraMs();
   const qs = (f: Record<string, string>) => new URLSearchParams(f).toString();
@@ -66,6 +69,19 @@ export async function InicioPainel({ perfil }: { perfil: Perfil }) {
           </Button>
         </div>
       </div>
+
+      {reservas.pendentes > 0 && (
+        <Alert>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <strong>{reservas.pendentes}</strong> reserva(s) aguardando aprovação{reservas.vencidas > 0 && <span className="text-destructive"> · {reservas.vencidas} vencida(s)</span>}.
+            </span>
+            <Link href={`${base}/reservas?status=pendentes`} className="text-sm font-medium text-primary hover:underline">
+              Ver reservas
+            </Link>
+          </AlertDescription>
+        </Alert>
+      )}
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Contadores de leads">
         {contadores.map((c) => (

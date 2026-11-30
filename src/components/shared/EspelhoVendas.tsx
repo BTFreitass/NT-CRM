@@ -2,8 +2,10 @@ import Link from "next/link";
 import { Building2 } from "lucide-react";
 import type { Perfil } from "@/generated/prisma/enums";
 import { exigirContexto } from "@/lib/auth";
+import { PAINEIS } from "@/lib/paineis";
 import { formatarData } from "@/lib/format";
 import { espelhoDeVendas } from "@/modules/empreendimentos/empreendimentos.service";
+import { precosVigentesDoEmpreendimento } from "@/modules/precos/precos.service";
 import { filtroEspelhoSchema } from "@/modules/empreendimentos/empreendimentos.schema";
 import { podeGerenciarEmpreendimentos } from "@/modules/empreendimentos/empreendimentos.policy";
 import { SITUACOES_UNIDADE } from "@/modules/empreendimentos/empreendimentos.regras";
@@ -39,6 +41,7 @@ export async function EspelhoVendas({ perfil, searchParams }: { perfil: Perfil; 
   }
 
   const { empreendimento: emp, totais } = dados;
+  const { tabela, precos } = await precosVigentesDoEmpreendimento(ctx.empresaId, emp.id);
   const blocosDisponiveis = (dados.estrutura ?? []).filter((e) => !filtro.etapa || e.id === filtro.etapa).flatMap((e) => e.blocos);
   const etapas: EtapaEspelho[] = dados.etapas.map((e) => ({
     id: e.id,
@@ -57,6 +60,7 @@ export async function EspelhoVendas({ perfil, searchParams }: { perfil: Perfil; 
         fracaoIdeal: u.fracaoIdeal ? Number(u.fracaoIdeal) : null,
         situacao: u.situacao,
         motivoBloqueio: u.motivoBloqueio,
+        valor: precos.get(u.id) ?? null,
       })),
     })),
   }));
@@ -179,6 +183,9 @@ export async function EspelhoVendas({ perfil, searchParams }: { perfil: Perfil; 
         etapas={etapas}
         empreendimento={{ nome: emp.nome, cidade: emp.cidade, uf: emp.uf, statusObra: emp.statusObra, percentualObra: emp.percentualObra }}
         podeGerenciar={podeGerenciarEmpreendimentos(ctx)}
+        tabela={tabela?.nome ?? null}
+        perfil={perfil}
+        base={PAINEIS[perfil].rota}
       />
     </div>
   );

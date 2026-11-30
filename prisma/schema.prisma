@@ -62,6 +62,27 @@ enum StatusDocumento {
   RECUSADO
 }
 
+enum TipoSerie {
+  SINAL
+  MENSAL
+  INTERMEDIARIA
+  CHAVES
+  FINANCIAMENTO
+}
+
+enum TipoAssociado {
+  CONJUGE
+  COMPOSITOR_RENDA
+  COCOMPRADOR
+}
+
+enum StatusContrato {
+  RASCUNHO
+  ENVIADO
+  ASSINADO
+  CANCELADO
+}
+
 enum Prioridade {
   BAIXA
   MEDIA
@@ -71,13 +92,13 @@ enum Prioridade {
 // ───────────────────────── Empresa (tenant) ─────────────────────────
 
 model Empresa {
-  id        String      @id @default(cuid())
-  nome      String
-  slug      String      @unique
-  tipo      TipoEmpresa @default(IMOBILIARIA)
-  plano     String      @default("teste")
-  ativa     Boolean     @default(true)
-  criadoEm  DateTime    @default(now())
+  id       String      @id @default(cuid())
+  nome     String
+  slug     String      @unique
+  tipo     TipoEmpresa @default(IMOBILIARIA)
+  plano    String      @default("teste")
+  ativa    Boolean     @default(true)
+  criadoEm DateTime    @default(now())
 
   usuarios        Usuario[]
   imobiliarias    Imobiliaria[]
@@ -86,6 +107,10 @@ model Empresa {
   pessoas         Pessoa[]
   leads           Lead[]
   situacoes       WorkflowSituacao[]
+  tabelasPreco    TabelaPreco[]
+  preCadastros    PreCadastro[]
+  reservas        Reserva[]
+  modelosContrato ModeloContrato[]
 }
 
 // ───────────────────────── Usuários e parceiros ─────────────────────────
@@ -111,7 +136,9 @@ model Usuario {
   pessoa         Pessoa?         @relation(fields: [pessoaId], references: [id])
   perfis         UsuarioPerfil[]
 
-  leadsResponsavel Lead[]          @relation("LeadCorretor")
+  leadsResponsavel Lead[]        @relation("LeadCorretor")
+  preCadastros     PreCadastro[] @relation("PreCadastroCorretor")
+  reservas         Reserva[]     @relation("ReservaCorretor")
   interacoes       Interacao[]
   tarefas          Tarefa[]
   historicos       Historico[]
@@ -160,6 +187,7 @@ model Imobiliaria {
   usuarios        Usuario[]
   empreendimentos EmpreendimentoImobiliaria[]
   leads           Lead[]
+  reservas        Reserva[]
 
   @@unique([empresaId, cnpj])
 }
@@ -176,6 +204,7 @@ model Correspondente {
   empresa         Empresa                        @relation(fields: [empresaId], references: [id])
   usuarios        Usuario[]
   empreendimentos EmpreendimentoCorrespondente[]
+  preCadastros    PreCadastro[]
 
   @@unique([empresaId, cnpj])
 }
@@ -202,6 +231,9 @@ model Empreendimento {
   imobiliarias    EmpreendimentoImobiliaria[]
   correspondentes EmpreendimentoCorrespondente[]
   leads           Lead[]
+  tabelasPreco    TabelaPreco[]
+  preCadastros    PreCadastro[]
+  modelosContrato ModeloContrato[]
 
   @@index([empresaId])
 }
@@ -267,7 +299,9 @@ model Unidade {
   situacao       SituacaoUnidade @default(DISPONIVEL)
   motivoBloqueio String?
 
-  bloco Bloco @relation(fields: [blocoId], references: [id], onDelete: Cascade)
+  bloco    Bloco             @relation(fields: [blocoId], references: [id], onDelete: Cascade)
+  precos   TabelaPrecoItem[]
+  reservas Reserva[]
 
   @@unique([blocoId, numero])
   @@index([empresaId])
@@ -294,9 +328,12 @@ model Pessoa {
   uf            String?   @db.Char(2)
   criadoEm      DateTime  @default(now())
 
-  empresa Empresa  @relation(fields: [empresaId], references: [id])
-  leads   Lead[]
-  usuario Usuario?
+  empresa      Empresa            @relation(fields: [empresaId], references: [id])
+  leads        Lead[]
+  usuario      Usuario?
+  preCadastros PreCadastro[]
+  reservas     Reserva[]
+  associacoes  ReservaAssociado[]
 
   @@unique([empresaId, cpf])
   @@index([empresaId, telefone])
@@ -329,6 +366,8 @@ model Lead {
   situacao       WorkflowSituacao @relation(fields: [situacaoId], references: [id])
   interacoes     Interacao[]
   tarefas        Tarefa[]
+  preCadastros   PreCadastro[]
+  reservas       Reserva[]
 
   @@index([empresaId, corretorId])
   @@index([empresaId, imobiliariaId])
@@ -346,10 +385,12 @@ model Interacao {
   usuarioId String
   criadoEm  DateTime      @default(now())
 
-  lead    Lead?   @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  usuario Usuario @relation(fields: [usuarioId], references: [id])
+  lead    Lead?    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  reserva Reserva? @relation(fields: [reservaId], references: [id], onDelete: Cascade)
+  usuario Usuario  @relation(fields: [usuarioId], references: [id])
 
   @@index([leadId])
+  @@index([reservaId])
 }
 
 model Tarefa {
@@ -386,10 +427,14 @@ model WorkflowSituacao {
   cancela                Boolean  @default(false)
   camposObrigatorios     String[]
   documentosObrigatorios String[]
+  /// Perfis que podem mover registros PARA esta situação (vazio = todos com acesso ao registro)
+  perfisPermitidos       Perfil[]
   ativa                  Boolean  @default(true)
 
-  empresa Empresa @relation(fields: [empresaId], references: [id])
-  leads   Lead[]
+  empresa      Empresa       @relation(fields: [empresaId], references: [id])
+  leads        Lead[]
+  preCadastros PreCadastro[]
+  reservas     Reserva[]
 
   @@index([empresaId, processo, ordem])
 }
@@ -433,6 +478,9 @@ model Documento {
   tipo         String
   nomeArquivo  String
   url          String
+  tamanho      Int?
+  mimeType     String?
+  motivoRecusa String?
   status       StatusDocumento @default(PENDENTE)
   enviadoPorId String
   criadoEm     DateTime        @default(now())
@@ -454,4 +502,197 @@ model Mensagem {
   autor Usuario @relation(fields: [autorId], references: [id])
 
   @@index([entidade, entidadeId])
+}
+
+// ───────────────────────── Fase 2: venda ─────────────────────────
+
+model TabelaPreco {
+  id               String    @id @default(cuid())
+  empresaId        String
+  empreendimentoId String
+  nome             String
+  vigenciaInicio   DateTime
+  vigenciaFim      DateTime?
+  ativa            Boolean   @default(true)
+  /// Índice de correção das parcelas (INCC, IPCA…)
+  indexador        String?
+  /// Desconto máximo (%) que o corretor pode aplicar sem aprovação
+  descontoMaximo   Decimal   @default(0) @db.Decimal(5, 2)
+  criadoEm         DateTime  @default(now())
+
+  empresa        Empresa            @relation(fields: [empresaId], references: [id])
+  empreendimento Empreendimento     @relation(fields: [empreendimentoId], references: [id], onDelete: Cascade)
+  itens          TabelaPrecoItem[]
+  series         TabelaPrecoSerie[]
+  reservas       Reserva[]
+
+  @@index([empresaId, empreendimentoId])
+}
+
+model TabelaPrecoItem {
+  tabelaId  String
+  unidadeId String
+  valor     Decimal @db.Decimal(14, 2)
+
+  tabela  TabelaPreco @relation(fields: [tabelaId], references: [id], onDelete: Cascade)
+  unidade Unidade     @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
+
+  @@id([tabelaId, unidadeId])
+}
+
+/// Série da condição de pagamento padrão (percentual do valor e número de parcelas).
+model TabelaPrecoSerie {
+  id             String    @id @default(cuid())
+  tabelaId       String
+  tipo           TipoSerie
+  percentual     Decimal   @db.Decimal(6, 3)
+  parcelas       Int       @default(1)
+  /// Meses após a reserva para o 1º vencimento
+  inicioMeses    Int       @default(0)
+  /// Intervalo em meses entre parcelas (1 = mensal, 6 = semestral)
+  intervaloMeses Int       @default(1)
+  ordem          Int       @default(0)
+
+  tabela TabelaPreco @relation(fields: [tabelaId], references: [id], onDelete: Cascade)
+}
+
+model PreCadastro {
+  id                 String   @id @default(cuid())
+  empresaId          String
+  pessoaId           String
+  leadId             String?
+  empreendimentoId   String
+  corretorId         String
+  correspondenteId   String?
+  situacaoId         String
+  rendaComprovada    Decimal  @db.Decimal(14, 2)
+  fgts               Decimal  @default(0) @db.Decimal(14, 2)
+  entradaDisponivel  Decimal  @default(0) @db.Decimal(14, 2)
+  banco              String?
+  valorAvaliacao     Decimal? @db.Decimal(14, 2)
+  valorFinanciamento Decimal? @db.Decimal(14, 2)
+  subsidio           Decimal? @db.Decimal(14, 2)
+  prazoMeses         Int?
+  taxaJuros          Decimal? @db.Decimal(6, 3)
+  parecer            String?
+  observacoes        String?
+  criadoEm           DateTime @default(now())
+  atualizadoEm       DateTime @updatedAt
+
+  empresa        Empresa          @relation(fields: [empresaId], references: [id])
+  pessoa         Pessoa           @relation(fields: [pessoaId], references: [id])
+  lead           Lead?            @relation(fields: [leadId], references: [id])
+  empreendimento Empreendimento   @relation(fields: [empreendimentoId], references: [id])
+  corretor       Usuario          @relation("PreCadastroCorretor", fields: [corretorId], references: [id])
+  correspondente Correspondente?  @relation(fields: [correspondenteId], references: [id])
+  situacao       WorkflowSituacao @relation(fields: [situacaoId], references: [id])
+  reservas       Reserva[]
+
+  @@index([empresaId, corretorId])
+  @@index([empresaId, situacaoId])
+}
+
+model Reserva {
+  id                    String    @id @default(cuid())
+  empresaId             String
+  unidadeId             String
+  pessoaId              String
+  leadId                String?
+  preCadastroId         String?
+  corretorId            String
+  imobiliariaId         String?
+  tabelaPrecoId         String?
+  situacaoId            String
+  valorTabela           Decimal   @db.Decimal(14, 2)
+  valorTotal            Decimal   @db.Decimal(14, 2)
+  validadeAte           DateTime
+  aprovada              Boolean   @default(false)
+  aprovadaEm            DateTime?
+  aprovadaPorId         String?
+  alteradaAposAprovacao Boolean   @default(false)
+  contratoAssinado      Boolean   @default(false)
+  /// true enquanto a reserva prende a unidade (não vendida nem cancelada)
+  ativa                 Boolean   @default(true)
+  motivoCancelamento    String?
+  observacoes           String?
+  criadoEm              DateTime  @default(now())
+  atualizadoEm          DateTime  @updatedAt
+
+  empresa     Empresa            @relation(fields: [empresaId], references: [id])
+  unidade     Unidade            @relation(fields: [unidadeId], references: [id])
+  pessoa      Pessoa             @relation(fields: [pessoaId], references: [id])
+  lead        Lead?              @relation(fields: [leadId], references: [id])
+  preCadastro PreCadastro?       @relation(fields: [preCadastroId], references: [id])
+  corretor    Usuario            @relation("ReservaCorretor", fields: [corretorId], references: [id])
+  imobiliaria Imobiliaria?       @relation(fields: [imobiliariaId], references: [id])
+  tabelaPreco TabelaPreco?       @relation(fields: [tabelaPrecoId], references: [id])
+  situacao    WorkflowSituacao   @relation(fields: [situacaoId], references: [id])
+  associados  ReservaAssociado[]
+  parcelas    ReservaParcela[]
+  contratos   Contrato[]
+  interacoes  Interacao[]
+
+  @@index([empresaId, corretorId])
+  @@index([empresaId, imobiliariaId])
+  @@index([empresaId, situacaoId])
+  @@index([unidadeId, ativa])
+}
+
+model ReservaAssociado {
+  reservaId String
+  pessoaId  String
+  tipo      TipoAssociado
+
+  reserva Reserva @relation(fields: [reservaId], references: [id], onDelete: Cascade)
+  pessoa  Pessoa  @relation(fields: [pessoaId], references: [id])
+
+  @@id([reservaId, pessoaId])
+}
+
+model ReservaParcela {
+  id         String    @id @default(cuid())
+  reservaId  String
+  serie      TipoSerie
+  numero     Int
+  vencimento DateTime
+  valor      Decimal   @db.Decimal(14, 2)
+
+  reserva Reserva @relation(fields: [reservaId], references: [id], onDelete: Cascade)
+
+  @@index([reservaId])
+}
+
+model ModeloContrato {
+  id               String   @id @default(cuid())
+  empresaId        String
+  empreendimentoId String?
+  nome             String
+  /// Texto com variáveis {{cliente.nome}}, {{unidade.numero}}…
+  conteudo         String
+  ativo            Boolean  @default(true)
+  criadoEm         DateTime @default(now())
+
+  empresa        Empresa         @relation(fields: [empresaId], references: [id])
+  empreendimento Empreendimento? @relation(fields: [empreendimentoId], references: [id])
+  contratos      Contrato[]
+
+  @@index([empresaId])
+}
+
+model Contrato {
+  id          String         @id @default(cuid())
+  empresaId   String
+  reservaId   String
+  modeloId    String?
+  titulo      String
+  conteudo    String
+  status      StatusContrato @default(RASCUNHO)
+  geradoPorId String
+  assinadoEm  DateTime?
+  criadoEm    DateTime       @default(now())
+
+  reserva Reserva         @relation(fields: [reservaId], references: [id], onDelete: Cascade)
+  modelo  ModeloContrato? @relation(fields: [modeloId], references: [id])
+
+  @@index([reservaId])
 }

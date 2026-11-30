@@ -1,0 +1,34 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import type { Perfil, StatusDocumento } from "@/generated/prisma/enums";
+import { exigirContexto } from "@/lib/auth";
+import { executar, type Resultado } from "@/lib/result";
+import { PAINEIS } from "@/lib/paineis";
+import { avaliarDocumento, enviarDocumento, excluirDocumento, type EntidadeDoc } from "@/modules/documentos/documentos.service";
+
+export async function enviarDocumentoAction(perfil: Perfil, entidade: EntidadeDoc, entidadeId: string, fd: FormData): Promise<Resultado<undefined>> {
+  return executar(async () => {
+    const arquivo = fd.get("arquivo");
+    if (!(arquivo instanceof File)) throw new Error("Arquivo inválido");
+    await enviarDocumento(await exigirContexto(perfil), entidade, entidadeId, String(fd.get("tipo") ?? ""), arquivo);
+    revalidatePath(PAINEIS[perfil].rota, "layout");
+    return undefined;
+  });
+}
+
+export async function avaliarDocumentoAction(perfil: Perfil, id: string, status: StatusDocumento, motivo?: string): Promise<Resultado<undefined>> {
+  return executar(async () => {
+    await avaliarDocumento(await exigirContexto(perfil), id, status, motivo);
+    revalidatePath(PAINEIS[perfil].rota, "layout");
+    return undefined;
+  });
+}
+
+export async function excluirDocumentoAction(perfil: Perfil, id: string): Promise<Resultado<undefined>> {
+  return executar(async () => {
+    await excluirDocumento(await exigirContexto(perfil), id);
+    revalidatePath(PAINEIS[perfil].rota, "layout");
+    return undefined;
+  });
+}

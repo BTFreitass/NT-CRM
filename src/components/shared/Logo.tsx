@@ -1,23 +1,12 @@
 import { cn } from "@/lib/utils";
+import { NT_LOGO_PATH } from "./nt-logo-path";
 
-/**
- * Marca NT CRM. PROVISÓRIO: monograma "NT" desenhado em SVG até chegar o arquivo
- * oficial da logo NT (colocar em public/brand/ e trocar o <svg> por <Image>).
- */
+/** Marca NT CRM: símbolo NT (o mesmo do site ntlabs.dev.br) + "NT CRM". */
 export function Logo({ className, compacto = false }: { className?: string; compacto?: boolean }) {
   return (
-    <span className={cn("inline-flex items-center gap-2 font-semibold tracking-tight", className)}>
-      <svg viewBox="0 0 40 40" className="size-8 shrink-0" aria-hidden="true">
-        <rect width="40" height="40" rx="9" className="fill-primary" />
-        <text
-          x="20"
-          y="26.5"
-          textAnchor="middle"
-          className="fill-primary-foreground"
-          style={{ font: "700 17px var(--font-sans), system-ui, sans-serif", letterSpacing: "-0.5px" }}
-        >
-          NT
-        </text>
+    <span className={cn("inline-flex items-center gap-2 font-bold tracking-tight", className)}>
+      <svg viewBox="21 11 961 654" className="h-7 w-auto shrink-0 text-primary" aria-hidden="true">
+        <path d={NT_LOGO_PATH} fill="currentColor" fillRule="evenodd" />
       </svg>
       {!compacto && (
         <span className="text-lg leading-none">
