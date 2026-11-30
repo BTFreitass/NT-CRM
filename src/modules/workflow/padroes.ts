@@ -47,7 +47,33 @@ export const PADRAO_RESERVA: Padrao[] = [
   { nome: "Cancelada", cor: "#dc2626", cancela: true, campos: ["motivoCancelamento"] },
 ];
 
-export const PADROES = { LEAD: PADRAO_LEAD, PRECADASTRO: PADRAO_PRECADASTRO, RESERVA: PADRAO_RESERVA } as const;
+export const PADRAO_REPASSE: Padrao[] = [
+  { nome: "Documentação", cor: "#0ea5e9", prazoHoras: 120, documentos: ["Contrato de compra e venda", "Documento de identidade", "Comprovante de renda"] },
+  { nome: "Engenharia / avaliação", cor: "#8b5cf6", prazoHoras: 240, campos: ["valorAvaliacao"], perfis: ["CORRESPONDENTE", "GESTOR"] },
+  { nome: "Conformidade", cor: "#f59e0b", prazoHoras: 120, perfis: ["CORRESPONDENTE", "GESTOR"] },
+  { nome: "Emissão do contrato", cor: "#3b82f6", prazoHoras: 120, campos: ["banco"], perfis: ["CORRESPONDENTE", "GESTOR"] },
+  { nome: "Assinatura", cor: "#6366f1", prazoHoras: 168, campos: ["numeroContrato", "dataAssinatura"], perfis: ["CORRESPONDENTE", "GESTOR"] },
+  { nome: "Registro em cartório", cor: "#14b8a6", prazoHoras: 720, campos: ["dataRegistro"], perfis: ["CORRESPONDENTE", "GESTOR"] },
+  { nome: "Recurso liberado", cor: "#16a34a", finaliza: true, campos: ["dataLiberacao"], perfis: ["CORRESPONDENTE", "GESTOR"] },
+  { nome: "Cancelado", cor: "#dc2626", cancela: true, perfis: ["CORRESPONDENTE", "GESTOR"] },
+];
+
+export const PADRAO_COMISSAO: Padrao[] = [
+  { nome: "Prevista", cor: "#94a3b8" },
+  { nome: "Liberada", cor: "#0ea5e9", campos: ["reserva.contratoAssinado", "repasseConcluido"], perfis: ["GESTOR"] },
+  { nome: "Aguardando nota fiscal", cor: "#f59e0b", prazoHoras: 240, campos: ["reserva.contratoAssinado"] },
+  { nome: "Nota fiscal recebida", cor: "#6366f1", campos: ["notaFiscal"] },
+  { nome: "Paga", cor: "#16a34a", finaliza: true, campos: ["pagoEm"], perfis: ["GESTOR"] },
+  { nome: "Cancelada", cor: "#dc2626", cancela: true, perfis: ["GESTOR"] },
+];
+
+export const PADROES = {
+  LEAD: PADRAO_LEAD,
+  PRECADASTRO: PADRAO_PRECADASTRO,
+  RESERVA: PADRAO_RESERVA,
+  REPASSE: PADRAO_REPASSE,
+  COMISSAO: PADRAO_COMISSAO,
+} as const;
 
 export const MODELO_CONTRATO_PADRAO = `# PROPOSTA E RESERVA DE COMPRA DE IMÓVEL
 

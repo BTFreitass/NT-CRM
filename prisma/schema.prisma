@@ -83,6 +83,11 @@ enum StatusContrato {
   CANCELADO
 }
 
+enum TipoBeneficiario {
+  IMOBILIARIA
+  CORRETOR
+}
+
 enum Prioridade {
   BAIXA
   MEDIA
@@ -111,6 +116,10 @@ model Empresa {
   preCadastros    PreCadastro[]
   reservas        Reserva[]
   modelosContrato ModeloContrato[]
+  repasses        Repasse[]
+  comissoes       Comissao[]
+  regrasComissao  ComissaoRegra[]
+  lotesPagamento  PagamentoLote[]
 }
 
 // ───────────────────────── Usuários e parceiros ─────────────────────────
@@ -136,9 +145,11 @@ model Usuario {
   pessoa         Pessoa?         @relation(fields: [pessoaId], references: [id])
   perfis         UsuarioPerfil[]
 
-  leadsResponsavel Lead[]        @relation("LeadCorretor")
-  preCadastros     PreCadastro[] @relation("PreCadastroCorretor")
-  reservas         Reserva[]     @relation("ReservaCorretor")
+  leadsResponsavel Lead[]          @relation("LeadCorretor")
+  preCadastros     PreCadastro[]   @relation("PreCadastroCorretor")
+  reservas         Reserva[]       @relation("ReservaCorretor")
+  comissoes        Comissao[]      @relation("ComissaoCorretor")
+  regrasComissao   ComissaoRegra[] @relation("RegraCorretor")
   interacoes       Interacao[]
   tarefas          Tarefa[]
   historicos       Historico[]
@@ -188,6 +199,8 @@ model Imobiliaria {
   empreendimentos EmpreendimentoImobiliaria[]
   leads           Lead[]
   reservas        Reserva[]
+  comissoes       Comissao[]
+  regrasComissao  ComissaoRegra[]
 
   @@unique([empresaId, cnpj])
 }
@@ -205,6 +218,7 @@ model Correspondente {
   usuarios        Usuario[]
   empreendimentos EmpreendimentoCorrespondente[]
   preCadastros    PreCadastro[]
+  repasses        Repasse[]
 
   @@unique([empresaId, cnpj])
 }
@@ -234,6 +248,7 @@ model Empreendimento {
   tabelasPreco    TabelaPreco[]
   preCadastros    PreCadastro[]
   modelosContrato ModeloContrato[]
+  regrasComissao  ComissaoRegra[]
 
   @@index([empresaId])
 }
@@ -334,6 +349,8 @@ model Pessoa {
   preCadastros PreCadastro[]
   reservas     Reserva[]
   associacoes  ReservaAssociado[]
+  cessoesDe    Cessao[]           @relation("CessaoDe")
+  cessoesPara  Cessao[]           @relation("CessaoPara")
 
   @@unique([empresaId, cpf])
   @@index([empresaId, telefone])
@@ -435,6 +452,8 @@ model WorkflowSituacao {
   leads        Lead[]
   preCadastros PreCadastro[]
   reservas     Reserva[]
+  repasses     Repasse[]
+  comissoes    Comissao[]
 
   @@index([empresaId, processo, ordem])
 }
@@ -614,6 +633,10 @@ model Reserva {
   /// true enquanto a reserva prende a unidade (não vendida nem cancelada)
   ativa                 Boolean   @default(true)
   motivoCancelamento    String?
+  distratadaEm          DateTime?
+  motivoDistrato        String?
+  valorDevolvido        Decimal?  @db.Decimal(14, 2)
+  multaDistrato         Decimal?  @db.Decimal(14, 2)
   observacoes           String?
   criadoEm              DateTime  @default(now())
   atualizadoEm          DateTime  @updatedAt
@@ -631,6 +654,9 @@ model Reserva {
   parcelas    ReservaParcela[]
   contratos   Contrato[]
   interacoes  Interacao[]
+  repasse     Repasse?
+  comissoes   Comissao[]
+  cessoes     Cessao[]
 
   @@index([empresaId, corretorId])
   @@index([empresaId, imobiliariaId])
@@ -693,6 +719,134 @@ model Contrato {
 
   reserva Reserva         @relation(fields: [reservaId], references: [id], onDelete: Cascade)
   modelo  ModeloContrato? @relation(fields: [modeloId], references: [id])
+
+  @@index([reservaId])
+}
+
+// ───────────────────────── Fase 3: crédito e comissão ─────────────────────────
+
+/// Repasse: do contrato de financiamento até a liberação do recurso ao vendedor.
+model Repasse {
+  id                String    @id @default(cuid())
+  empresaId         String
+  reservaId         String    @unique
+  correspondenteId  String?
+  situacaoId        String
+  banco             String?
+  numeroContrato    String?
+  valorFinanciado   Decimal   @db.Decimal(14, 2)
+  valorSubsidio     Decimal   @default(0) @db.Decimal(14, 2)
+  valorFgts         Decimal   @default(0) @db.Decimal(14, 2)
+  valorAvaliacao    Decimal?  @db.Decimal(14, 2)
+  dataAssinatura    DateTime?
+  dataRegistro      DateTime?
+  previsaoLiberacao DateTime?
+  dataLiberacao     DateTime?
+  observacoes       String?
+  vencimentoEm      DateTime?
+  criadoEm          DateTime  @default(now())
+  atualizadoEm      DateTime  @updatedAt
+
+  empresa        Empresa          @relation(fields: [empresaId], references: [id])
+  reserva        Reserva          @relation(fields: [reservaId], references: [id], onDelete: Cascade)
+  correspondente Correspondente?  @relation(fields: [correspondenteId], references: [id])
+  situacao       WorkflowSituacao @relation(fields: [situacaoId], references: [id])
+
+  @@index([empresaId, situacaoId])
+  @@index([empresaId, correspondenteId])
+}
+
+/// Regra de comissão. A mais específica vence (corretor > imobiliária > empreendimento > geral).
+model ComissaoRegra {
+  id                    String   @id @default(cuid())
+  empresaId             String
+  nome                  String
+  empreendimentoId      String?
+  imobiliariaId         String?
+  corretorId            String?
+  /// % do valor da venda pago à imobiliária (inclui a parte do corretor quando houver imobiliária)
+  percentualImobiliaria Decimal  @default(0) @db.Decimal(6, 3)
+  /// % do valor da venda pago ao corretor
+  percentualCorretor    Decimal  @default(0) @db.Decimal(6, 3)
+  ativa                 Boolean  @default(true)
+  criadoEm              DateTime @default(now())
+
+  empresa        Empresa         @relation(fields: [empresaId], references: [id])
+  empreendimento Empreendimento? @relation(fields: [empreendimentoId], references: [id], onDelete: Cascade)
+  imobiliaria    Imobiliaria?    @relation(fields: [imobiliariaId], references: [id], onDelete: Cascade)
+  corretor       Usuario?        @relation("RegraCorretor", fields: [corretorId], references: [id], onDelete: Cascade)
+  comissoes      Comissao[]
+
+  @@index([empresaId])
+}
+
+model Comissao {
+  id                String           @id @default(cuid())
+  empresaId         String
+  reservaId         String
+  regraId           String?
+  situacaoId        String
+  beneficiario      TipoBeneficiario
+  imobiliariaId     String?
+  corretorId        String?
+  percentual        Decimal          @db.Decimal(6, 3)
+  valorBase         Decimal          @db.Decimal(14, 2)
+  valor             Decimal          @db.Decimal(14, 2)
+  notaFiscal        String?
+  previsaoPagamento DateTime?
+  pagoEm            DateTime?
+  loteId            String?
+  /// Estorno gerado por distrato depois do pagamento
+  estornoDeId       String?
+  observacoes       String?
+  vencimentoEm      DateTime?
+  criadoEm          DateTime         @default(now())
+  atualizadoEm      DateTime         @updatedAt
+
+  empresa     Empresa          @relation(fields: [empresaId], references: [id])
+  reserva     Reserva          @relation(fields: [reservaId], references: [id], onDelete: Cascade)
+  regra       ComissaoRegra?   @relation(fields: [regraId], references: [id], onDelete: SetNull)
+  situacao    WorkflowSituacao @relation(fields: [situacaoId], references: [id])
+  imobiliaria Imobiliaria?     @relation(fields: [imobiliariaId], references: [id])
+  corretor    Usuario?         @relation("ComissaoCorretor", fields: [corretorId], references: [id])
+  lote        PagamentoLote?   @relation(fields: [loteId], references: [id])
+
+  @@index([empresaId, situacaoId])
+  @@index([empresaId, imobiliariaId])
+  @@index([empresaId, corretorId])
+  @@index([reservaId])
+}
+
+model PagamentoLote {
+  id            String   @id @default(cuid())
+  empresaId     String
+  descricao     String
+  dataPagamento DateTime
+  total         Decimal  @db.Decimal(14, 2)
+  criadoPorId   String
+  criadoEm      DateTime @default(now())
+
+  empresa   Empresa    @relation(fields: [empresaId], references: [id])
+  comissoes Comissao[]
+
+  @@index([empresaId])
+}
+
+/// Cessão de direitos: troca do titular da reserva/venda.
+model Cessao {
+  id           String   @id @default(cuid())
+  empresaId    String
+  reservaId    String
+  dePessoaId   String
+  paraPessoaId String
+  taxa         Decimal  @default(0) @db.Decimal(14, 2)
+  motivo       String?
+  usuarioId    String
+  criadoEm     DateTime @default(now())
+
+  reserva Reserva @relation(fields: [reservaId], references: [id], onDelete: Cascade)
+  de      Pessoa  @relation("CessaoDe", fields: [dePessoaId], references: [id])
+  para    Pessoa  @relation("CessaoPara", fields: [paraPessoaId], references: [id])
 
   @@index([reservaId])
 }

@@ -3,11 +3,11 @@ import { randomUUID } from "node:crypto";
 import type { StatusDocumento } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { ErroNegocio } from "@/lib/result";
-import { escopoLead, escopoPreCadastro, escopoReserva, type Contexto } from "@/lib/scope";
+import { escopoComissao, escopoLead, escopoPreCadastro, escopoRepasse, escopoReserva, type Contexto } from "@/lib/scope";
 import { TAMANHO_MAXIMO, TIPOS_ACEITOS, apagarArquivo, nomeSeguro, salvarArquivo } from "@/lib/storage";
 import { registrarHistorico } from "@/modules/historico/historico.service";
 
-export type EntidadeDoc = "Lead" | "PreCadastro" | "Reserva";
+export type EntidadeDoc = "Lead" | "PreCadastro" | "Reserva" | "Repasse" | "Comissao";
 
 export const TIPOS_DOCUMENTO = [
   "Documento de identidade",
@@ -21,6 +21,11 @@ export const TIPOS_DOCUMENTO = [
   "Ficha de reserva assinada",
   "Comprovante do sinal",
   "Contrato assinado",
+  "Contrato de compra e venda",
+  "Laudo de avaliação",
+  "Contrato de financiamento",
+  "Matrícula registrada",
+  "Nota fiscal",
   "Outro",
 ];
 
@@ -31,13 +36,17 @@ export async function exigirAcessoEntidade(ctx: Contexto, entidade: EntidadeDoc,
       ? await prisma.lead.findFirst({ where: { AND: [escopoLead(ctx), { id }] }, select: { id: true } })
       : entidade === "PreCadastro"
         ? await prisma.preCadastro.findFirst({ where: { AND: [escopoPreCadastro(ctx), { id }] }, select: { id: true } })
-        : await prisma.reserva.findFirst({ where: { AND: [escopoReserva(ctx), { id }] }, select: { id: true } });
+        : entidade === "Reserva"
+          ? await prisma.reserva.findFirst({ where: { AND: [escopoReserva(ctx), { id }] }, select: { id: true } })
+          : entidade === "Repasse"
+            ? await prisma.repasse.findFirst({ where: { AND: [escopoRepasse(ctx), { id }] }, select: { id: true } })
+            : await prisma.comissao.findFirst({ where: { AND: [escopoComissao(ctx), { id }] }, select: { id: true } });
   if (!achou) throw new ErroNegocio("Registro não encontrado ou sem permissão.");
 }
 
 /** Quem pode aprovar/recusar documentos: gestor sempre; correspondente nos pré-cadastros. */
 export const podeAvaliarDocumentos = (ctx: Contexto, entidade: EntidadeDoc) =>
-  ctx.perfil === "GESTOR" || (ctx.perfil === "CORRESPONDENTE" && entidade === "PreCadastro");
+  ctx.perfil === "GESTOR" || (ctx.perfil === "CORRESPONDENTE" && (entidade === "PreCadastro" || entidade === "Repasse"));
 
 export async function listarDocumentos(ctx: Contexto, entidade: EntidadeDoc, entidadeId: string) {
   await exigirAcessoEntidade(ctx, entidade, entidadeId);
@@ -110,8 +119,8 @@ export async function documentoParaDownload(ctx: Contexto, id: string) {
 }
 
 /** Checklist: documentos exigidos por alguma situação do processo e o estado de cada um. */
-export async function checklistDocumentos(ctx: Contexto, entidade: "PreCadastro" | "Reserva", entidadeId: string) {
-  const processo = entidade === "PreCadastro" ? "PRECADASTRO" : "RESERVA";
+export async function checklistDocumentos(ctx: Contexto, entidade: "PreCadastro" | "Reserva" | "Repasse", entidadeId: string) {
+  const processo = entidade === "PreCadastro" ? "PRECADASTRO" : entidade === "Repasse" ? "REPASSE" : "RESERVA";
   const [situacoes, docs] = await Promise.all([
     prisma.workflowSituacao.findMany({ where: { empresaId: ctx.empresaId, processo, ativa: true }, orderBy: { ordem: "asc" }, select: { nome: true, documentosObrigatorios: true } }),
     prisma.documento.findMany({ where: { empresaId: ctx.empresaId, entidade, entidadeId }, select: { tipo: true, status: true } }),

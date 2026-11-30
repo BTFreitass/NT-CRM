@@ -2,7 +2,7 @@ import "server-only";
 import type { Processo } from "@/generated/prisma/enums";
 import { prisma, type Tx } from "@/lib/prisma";
 import { ErroNegocio } from "@/lib/result";
-import { escopoLead, escopoPreCadastro, escopoReserva, type Contexto } from "@/lib/scope";
+import { escopoComissao, escopoLead, escopoPreCadastro, escopoRepasse, escopoReserva, type Contexto } from "@/lib/scope";
 import { PAINEIS } from "@/lib/paineis";
 import { registrarDiferencas, registrarHistorico } from "@/modules/historico/historico.service";
 import { notificar } from "@/modules/notificacoes/notificacoes.service";
@@ -23,9 +23,9 @@ export async function listarSituacoesComUso(ctx: Contexto, processo: Processo) {
   const situacoes = await prisma.workflowSituacao.findMany({
     where: { empresaId: ctx.empresaId, processo },
     orderBy: { ordem: "asc" },
-    include: { _count: { select: { leads: true, preCadastros: true, reservas: true } } },
+    include: { _count: { select: { leads: true, preCadastros: true, reservas: true, repasses: true, comissoes: true } } },
   });
-  return situacoes.map(({ _count, ...s }) => ({ ...s, emUso: _count.leads + _count.preCadastros + _count.reservas }));
+  return situacoes.map(({ _count, ...s }) => ({ ...s, emUso: _count.leads + _count.preCadastros + _count.reservas + _count.repasses + _count.comissoes }));
 }
 
 function exigirGestor(ctx: Contexto) {
@@ -89,10 +89,10 @@ export async function excluirSituacao(ctx: Contexto, id: string) {
   exigirGestor(ctx);
   const s = await prisma.workflowSituacao.findFirst({
     where: { id, empresaId: ctx.empresaId },
-    include: { _count: { select: { leads: true, preCadastros: true, reservas: true } } },
+    include: { _count: { select: { leads: true, preCadastros: true, reservas: true, repasses: true, comissoes: true } } },
   });
   if (!s) throw new ErroNegocio("Situação não encontrada.");
-  const emUso = s._count.leads + s._count.preCadastros + s._count.reservas;
+  const emUso = s._count.leads + s._count.preCadastros + s._count.reservas + s._count.repasses + s._count.comissoes;
   if (emUso > 0) {
     throw new ErroNegocio(`Não dá para excluir "${s.nome}": ${emUso} registro(s) estão nela. Mova-os antes.`);
   }
@@ -102,7 +102,7 @@ export async function excluirSituacao(ctx: Contexto, id: string) {
   });
 }
 
-export type EntidadeWorkflow = "Lead" | "PreCadastro" | "Reserva";
+export type EntidadeWorkflow = "Lead" | "PreCadastro" | "Reserva" | "Repasse" | "Comissao";
 
 /**
  * Muda a situação de um registro. Valida escopo, processo, perfil permitido, campos e
@@ -118,8 +118,9 @@ export async function moverLeadNaTransacao(tx: Tx, ctx: Contexto, id: string, si
   return moverNaTransacao(tx, ctx, "Lead", id, situacaoId);
 }
 
-const PROCESSO_DA_ENTIDADE = { Lead: "LEAD", PreCadastro: "PRECADASTRO", Reserva: "RESERVA" } as const;
-const ROTA_DA_ENTIDADE = { Lead: "leads", PreCadastro: "pre-cadastros", Reserva: "reservas" } as const;
+const PROCESSO_DA_ENTIDADE = { Lead: "LEAD", PreCadastro: "PRECADASTRO", Reserva: "RESERVA", Repasse: "REPASSE", Comissao: "COMISSAO" } as const;
+const ROTA_DA_ENTIDADE = { Lead: "leads", PreCadastro: "pre-cadastros", Reserva: "reservas", Repasse: "repasses", Comissao: "comissoes" } as const;
+export const NOME_ENTIDADE = { Lead: "Lead", PreCadastro: "Pré-cadastro", Reserva: "Reserva", Repasse: "Repasse", Comissao: "Comissão" } as const;
 
 async function carregar(tx: Tx, ctx: Contexto, entidade: EntidadeWorkflow, id: string) {
   if (entidade === "Lead") {
@@ -130,19 +131,32 @@ async function carregar(tx: Tx, ctx: Contexto, entidade: EntidadeWorkflow, id: s
     const r = await tx.preCadastro.findFirst({ where: { AND: [escopoPreCadastro(ctx), { id }] }, include: { pessoa: true, situacao: true } });
     return r && { registro: r, situacao: r.situacao, responsavelId: r.corretorId, nome: r.pessoa.nome };
   }
-  const r = await tx.reserva.findFirst({ where: { AND: [escopoReserva(ctx), { id }] }, include: { pessoa: true, situacao: true } });
-  return r && { registro: r, situacao: r.situacao, responsavelId: r.corretorId, nome: r.pessoa.nome };
+  if (entidade === "Reserva") {
+    const r = await tx.reserva.findFirst({ where: { AND: [escopoReserva(ctx), { id }] }, include: { pessoa: true, situacao: true } });
+    return r && { registro: r, situacao: r.situacao, responsavelId: r.corretorId, nome: r.pessoa.nome };
+  }
+  if (entidade === "Repasse") {
+    const r = await tx.repasse.findFirst({ where: { AND: [escopoRepasse(ctx), { id }] }, include: { situacao: true, reserva: { include: { pessoa: true } } } });
+    return r && { registro: r, situacao: r.situacao, responsavelId: r.reserva.corretorId, nome: r.reserva.pessoa.nome };
+  }
+  const c = await tx.comissao.findFirst({
+    where: { AND: [escopoComissao(ctx), { id }] },
+    include: { situacao: true, reserva: { include: { pessoa: true, repasse: { include: { situacao: true } } } } },
+  });
+  if (!c) return null;
+  const repasseConcluido = !c.reserva.repasse || c.reserva.repasse.situacao.finaliza;
+  return { registro: { ...c, repasseConcluido }, situacao: c.situacao, responsavelId: c.corretorId, nome: c.reserva.pessoa.nome };
 }
 
 export async function moverNaTransacao(tx: Tx, ctx: Contexto, entidade: EntidadeWorkflow, id: string, situacaoId: string) {
   const processo = PROCESSO_DA_ENTIDADE[entidade];
   const atual = await carregar(tx, ctx, entidade, id);
-  if (!atual) throw new ErroNegocio("Registro não encontrado ou sem permissão.".replace("Registro", entidade === "Lead" ? "Lead" : entidade === "Reserva" ? "Reserva" : "Pré-cadastro"));
+  if (!atual) throw new ErroNegocio(`${NOME_ENTIDADE[entidade]} não encontrado ou sem permissão.`.replace("Reserva não encontrado", "Reserva não encontrada").replace("Comissão não encontrado", "Comissão não encontrada"));
 
   const destino = await tx.workflowSituacao.findFirst({ where: { id: situacaoId, empresaId: ctx.empresaId, processo, ativa: true } });
   if (!destino) throw new ErroNegocio("Situação de destino inválida.");
   if (destino.id === atual.situacao.id) return { mudou: false };
-  if (atual.situacao.finaliza || (atual.situacao.cancela && entidade === "Reserva")) {
+  if (atual.situacao.finaliza || (atual.situacao.cancela && entidade !== "Lead" && entidade !== "PreCadastro")) {
     throw new ErroNegocio(`Este registro já está em "${atual.situacao.nome}" e não pode mais mudar de situação.`);
   }
   if (destino.perfisPermitidos.length && !destino.perfisPermitidos.includes(ctx.perfil)) {
@@ -160,6 +174,8 @@ export async function moverNaTransacao(tx: Tx, ctx: Contexto, entidade: Entidade
   const vencimento = destino.prazoHoras ? new Date(Date.now() + destino.prazoHoras * 3_600_000) : null;
   if (entidade === "Lead") await tx.lead.update({ where: { id }, data: { situacaoId: destino.id, vencimentoEm: vencimento } });
   if (entidade === "PreCadastro") await tx.preCadastro.update({ where: { id }, data: { situacaoId: destino.id } });
+  if (entidade === "Repasse") await tx.repasse.update({ where: { id }, data: { situacaoId: destino.id, vencimentoEm: vencimento } });
+  if (entidade === "Comissao") await tx.comissao.update({ where: { id }, data: { situacaoId: destino.id, vencimentoEm: vencimento } });
   if (entidade === "Reserva") {
     await tx.reserva.update({ where: { id }, data: { situacaoId: destino.id } });
     await aplicarEfeitosReserva(tx, ctx, atual.registro as { id: string; unidadeId: string; leadId: string | null; aprovada: boolean }, destino);
@@ -170,7 +186,7 @@ export async function moverNaTransacao(tx: Tx, ctx: Contexto, entidade: Entidade
     await notificar(tx, {
       empresaId: ctx.empresaId,
       usuarioId: atual.responsavelId,
-      titulo: `${entidade === "Lead" ? "Lead" : entidade === "Reserva" ? "Reserva" : "Pré-cadastro"} movido para ${destino.nome}`,
+      titulo: `${NOME_ENTIDADE[entidade]}: ${destino.nome}`,
       texto: `${atual.nome} saiu de "${atual.situacao.nome}".`,
       link: `${PAINEIS.CORRETOR.rota}/${ROTA_DA_ENTIDADE[entidade]}/${id}`,
     });

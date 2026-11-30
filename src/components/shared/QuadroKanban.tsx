@@ -41,6 +41,8 @@ const PERGUNTA_CANCELA: Record<EntidadeWorkflow, string> = {
   Lead: "Por que o lead foi perdido?",
   PreCadastro: "Parecer da reprovação",
   Reserva: "Motivo do cancelamento da reserva",
+  Repasse: "Motivo do cancelamento do repasse",
+  Comissao: "Motivo do cancelamento da comissão",
 };
 
 function Cartao({ card, href, colunas, onMover, arrastando }: { card: CardKanban; href: string; colunas: ColunaKanban[]; onMover: (para: string) => void; arrastando?: boolean }) {

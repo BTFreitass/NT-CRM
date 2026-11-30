@@ -2,10 +2,13 @@ import "server-only";
 import type { Tx } from "@/lib/prisma";
 import type { Contexto } from "@/lib/scope";
 import { registrarHistorico } from "@/modules/historico/historico.service";
+import { gerarComissoesDaVenda } from "@/modules/comissoes/comissoes.geracao";
+import { abrirRepasseDaVenda } from "@/modules/repasses/repasses.geracao";
 
 /**
  * Efeitos de mudar a situação de uma reserva (chamado dentro da transação do workflow):
- * - situação que FINALIZA: reserva deixa de prender a unidade, unidade VENDIDA, lead vai para a venda.
+ * - situação que FINALIZA: reserva deixa de prender a unidade, unidade VENDIDA, lead vai para a venda,
+ *   abre o repasse (se houver financiamento) e gera as comissões pela regra.
  * - situação que CANCELA: unidade volta a DISPONÍVEL.
  * - demais: unidade RESERVADA (ou EM_PROCESSO quando a reserva já foi aprovada pelo gestor).
  */
@@ -22,7 +25,11 @@ export async function aplicarEfeitosReserva(
     await tx.unidade.update({ where: { id: unidade.id }, data: { situacao: novaSituacao } });
     await registrarHistorico(tx, ctx, "Unidade", unidade.id, "situacao", unidade.situacao, novaSituacao);
   }
-  if (destino.finaliza && reserva.leadId) await sincronizarLead(tx, ctx, reserva.leadId, { finaliza: true });
+  if (destino.finaliza) {
+    if (reserva.leadId) await sincronizarLead(tx, ctx, reserva.leadId, { finaliza: true });
+    await abrirRepasseDaVenda(tx, ctx, reserva.id);
+    await gerarComissoesDaVenda(tx, ctx, reserva.id);
+  }
 }
 
 /** Move o lead para a situação de venda (finaliza) ou "Com reserva", sem validar campos (ação do sistema). */

@@ -37,10 +37,30 @@ export const CAMPOS_RESERVA = {
   "pessoa.endereco": "Endereço do cliente",
 } as const;
 
+export const CAMPOS_REPASSE = {
+  correspondenteId: "Correspondente",
+  banco: "Banco",
+  valorAvaliacao: "Valor de avaliação",
+  numeroContrato: "Número do contrato no banco",
+  dataAssinatura: "Data da assinatura",
+  dataRegistro: "Data do registro",
+  previsaoLiberacao: "Previsão de liberação",
+  dataLiberacao: "Data da liberação do recurso",
+} as const;
+
+export const CAMPOS_COMISSAO = {
+  "reserva.contratoAssinado": "Contrato da venda assinado",
+  repasseConcluido: "Repasse concluído (recurso liberado)",
+  notaFiscal: "Nota fiscal",
+  pagoEm: "Data do pagamento",
+} as const;
+
 export const CAMPOS_POR_PROCESSO: Record<string, Record<string, string>> = {
   LEAD: CAMPOS_LEAD,
   PRECADASTRO: CAMPOS_PRECADASTRO,
   RESERVA: CAMPOS_RESERVA,
+  REPASSE: CAMPOS_REPASSE,
+  COMISSAO: CAMPOS_COMISSAO,
 };
 
 export type CampoLead = keyof typeof CAMPOS_LEAD;

@@ -46,7 +46,7 @@ export function PainelDocumentos({
   usuarioId,
 }: {
   perfil: Perfil;
-  entidade: "Lead" | "PreCadastro" | "Reserva";
+  entidade: "Lead" | "PreCadastro" | "Reserva" | "Repasse" | "Comissao";
   entidadeId: string;
   documentos: DocLinha[];
   checklist: ItemChecklist[];

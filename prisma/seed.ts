@@ -67,6 +67,11 @@ const LEADS: {
 async function limpar() {
   // Ordem respeita as chaves estrangeiras.
   await prisma.$transaction([
+    prisma.cessao.deleteMany(),
+    prisma.comissao.deleteMany(),
+    prisma.pagamentoLote.deleteMany(),
+    prisma.comissaoRegra.deleteMany(),
+    prisma.repasse.deleteMany(),
     prisma.contrato.deleteMany(),
     prisma.modeloContrato.deleteMany(),
     prisma.reservaParcela.deleteMany(),
@@ -126,6 +131,9 @@ async function garantirPadroes(empresaId: string) {
     }
     const todas = await prisma.workflowSituacao.findMany({ where: { empresaId, processo } });
     mapas[processo] = new Map(todas.map((s) => [s.nome, s.id]));
+  }
+  if ((await prisma.comissaoRegra.count({ where: { empresaId } })) === 0) {
+    await prisma.comissaoRegra.create({ data: { empresaId, nome: "Regra geral", percentualImobiliaria: 4, percentualCorretor: 1.5 } });
   }
   if ((await prisma.modeloContrato.count({ where: { empresaId } })) === 0) {
     await prisma.modeloContrato.create({ data: { empresaId, nome: "Proposta e reserva de compra (padrão)", conteudo: MODELO_CONTRATO_PADRAO } });
@@ -441,6 +449,62 @@ async function main() {
       await prisma.historico.create({ data: { empresaId: E, entidade: "Reserva", entidadeId: reserva.id, campo: "criada", depois: situacao, usuarioId: corretorId, criadoEm: criada } });
     }
   }
+
+  // ── Fase 3: repasses e comissões das vendas concluídas ──
+  const sitRep = mapas.REPASSE;
+  const sitCom = mapas.COMISSAO;
+  const regraGeral = await prisma.comissaoRegra.findFirstOrThrow({ where: { empresaId: E } });
+  const etapasRepasse = ["Documentação", "Engenharia / avaliação", "Assinatura", "Registro em cartório", "Recurso liberado", "Recurso liberado", "Recurso liberado"];
+  const vendidas = await prisma.reserva.findMany({ where: { empresaId: E, situacao: { finaliza: true } }, include: { parcelas: { where: { serie: "FINANCIAMENTO" } } }, orderBy: { criadoEm: "asc" } });
+  const lote = await prisma.pagamentoLote.create({ data: { empresaId: E, descricao: "Comissões outubro/2026", dataPagamento: dias(-20, 12), total: 0, criadoPorId: corretores[0].id } });
+  let totalLote = 0;
+  for (const [k, v] of vendidas.entries()) {
+    const etapa = etapasRepasse[k % etapasRepasse.length];
+    const liberado = etapa === "Recurso liberado";
+    const financiado = v.parcelas.reduce((a, p) => a + Number(p.valor), 0);
+    const repasse = await prisma.repasse.create({
+      data: {
+        empresaId: E,
+        reservaId: v.id,
+        correspondenteId: correspondente.id,
+        situacaoId: sitRep.get(etapa)!,
+        banco: "Caixa",
+        valorFinanciado: financiado,
+        valorAvaliacao: Number(v.valorTotal) + 10_000,
+        numeroContrato: ["Assinatura", "Registro em cartório", "Recurso liberado"].includes(etapa) ? `8.4444.${String(1000 + k)}` : null,
+        dataAssinatura: ["Registro em cartório", "Recurso liberado"].includes(etapa) ? dias(-40 + k, 10) : null,
+        dataRegistro: liberado ? dias(-30 + k, 10) : null,
+        previsaoLiberacao: dias(liberado ? -25 + k : 20 + k * 5, 10),
+        dataLiberacao: liberado ? dias(-25 + k, 10) : null,
+        criadoEm: v.criadoEm,
+      },
+    });
+    void repasse;
+    const comissaoSit = liberado ? (k % 2 === 0 ? "Paga" : "Nota fiscal recebida") : "Prevista";
+    for (const [beneficiario, perc] of [["IMOBILIARIA", 4], ["CORRETOR", 1.5]] as const) {
+      const valor = Math.round(Number(v.valorTotal) * perc) / 100;
+      const paga = comissaoSit === "Paga";
+      if (paga) totalLote += valor;
+      await prisma.comissao.create({
+        data: {
+          empresaId: E,
+          reservaId: v.id,
+          regraId: regraGeral.id,
+          situacaoId: sitCom.get(comissaoSit)!,
+          beneficiario,
+          imobiliariaId: v.imobiliariaId,
+          corretorId: beneficiario === "CORRETOR" ? v.corretorId : null,
+          percentual: perc,
+          valorBase: v.valorTotal,
+          valor,
+          notaFiscal: comissaoSit !== "Prevista" ? `NF ${2200 + k}` : null,
+          pagoEm: paga ? dias(-20, 12) : null,
+          loteId: paga ? lote.id : null,
+        },
+      });
+    }
+  }
+  await prisma.pagamentoLote.update({ where: { id: lote.id }, data: { total: totalLote } });
 
   // ── Notificações de exemplo ──
   for (const c of corretores) {

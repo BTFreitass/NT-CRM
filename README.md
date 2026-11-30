@@ -7,7 +7,7 @@ Contexto completo, regras de arquitetura e roadmap em [`CLAUDE.md`](./CLAUDE.md)
 - Produção: https://nt-crm-eight.vercel.app (deploy automático a cada merge no `main`)
 - Stack: Next.js 16 · TypeScript · Tailwind + shadcn/ui · Prisma 7 + PostgreSQL · Auth.js v5 · Vitest · Playwright
 
-## O que existe (Fases 1 e 2)
+## O que existe (Fases 1, 2 e 3)
 
 | Módulo | Onde |
 |---|---|
@@ -27,6 +27,14 @@ Contexto completo, regras de arquitetura e roadmap em [`CLAUDE.md`](./CLAUDE.md)
 | Contratos por modelo (variáveis, impressão, assinatura) | Ficha da reserva → Contratos; Gestor → Venda → Modelos de contrato |
 | Funil de vendas (período, origem, corretor, VGV) | Leads → Funil de vendas |
 | Workflow de pré-cadastro e reserva (perfis, campos e documentos obrigatórios) | Gestor → Configurações → Workflow |
+| Painel do correspondente: fila de análise, taxa de aprovação, recursos a receber | Correspondente → Início |
+| Chat por pré-cadastro e por repasse (com notificações) | Fichas de pré-cadastro e repasse |
+| Repasse em kanban (banco, contrato, valores, assinatura, registro, liberação) | Repasses (Gestor, Imobiliária, Corretor, Correspondente) |
+| Simulador de financiamento (PRICE/SAC, renda, FGTS, subsídio) | Correspondente/Corretor → Simulador |
+| Regras de comissão (geral, por empreendimento, imobiliária ou corretor) | Gestor → Pós-venda → Comissões → Regras |
+| Comissões geradas na venda, nota fiscal, pagamento em lote, estorno | Comissões (Gestor, Imobiliária, Corretor) |
+| Distrato (multa, devolução, estorno de comissões) e cessão de direitos | Ficha da reserva → Pós-venda |
+| Cadastro de correspondentes e bancos | Gestor → Cadastros → Correspondentes |
 
 ## Rodar localmente
 

@@ -17,8 +17,12 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Chat } from "@/components/shared/Chat";
+import { mensagensParaChat } from "@/modules/mensagens/mensagens.service";
 import { AcoesReserva } from "./AcoesReserva";
 import { ContratosReserva } from "./ContratosReserva";
+import { PosVenda } from "./PosVenda";
+import { AcoesPosVenda } from "./AcoesPosVenda";
 
 const TIPO_ASSOC = { CONJUGE: "Cônjuge", COMPOSITOR_RENDA: "Compositor de renda", COCOMPRADOR: "Co-comprador" };
 
@@ -27,6 +31,7 @@ export async function FichaReserva({ perfil, id }: { perfil: Perfil; id: string 
   const f = await fichaReserva(ctx, id);
   if (!f) notFound();
   const { r } = f;
+  const mensagens = await mensagensParaChat(ctx, "Reserva", r.id);
   const base = PAINEIS[perfil].rota;
   const agora = agoraMs();
   const emp = r.unidade.bloco.etapa.empreendimento;
@@ -49,6 +54,14 @@ export async function FichaReserva({ perfil, id }: { perfil: Perfil; id: string 
           <Clock />
           <AlertDescription>
             {horasRestantes < 0 ? `Reserva vencida em ${formatarDataHora(r.validadeAte)}. Prorrogue ou cancele.` : `Reserva vence em ${horasRestantes} hora(s) (${formatarDataHora(r.validadeAte)}) se não for aprovada.`}
+          </AlertDescription>
+        </Alert>
+      )}
+      {r.distratadaEm && (
+        <Alert variant="destructive">
+          <AlertTriangle />
+          <AlertDescription>
+            Venda distratada em {formatarData(r.distratadaEm)}: {r.motivoDistrato}. Devolvido {formatarMoeda(r.valorDevolvido)} · multa {formatarMoeda(r.multaDistrato)}.
           </AlertDescription>
         </Alert>
       )}
@@ -91,6 +104,7 @@ export async function FichaReserva({ perfil, id }: { perfil: Perfil; id: string 
             valorTotal={Number(r.valorTotal)}
             series={resumoSeries(parcelas)}
           />
+          <AcoesPosVenda perfil={perfil} id={r.id} vendida={r.situacao.finaliza && !r.distratadaEm} podeCeder={!r.distratadaEm && !r.situacao.cancela} />
         </CardContent>
       </Card>
 
@@ -100,11 +114,22 @@ export async function FichaReserva({ perfil, id }: { perfil: Perfil; id: string 
           <TabsTrigger value="financeiro">Financeiro</TabsTrigger>
           <TabsTrigger value="contratos">Contratos ({r.contratos.length})</TabsTrigger>
           <TabsTrigger value="documentos">Documentos ({f.documentos.length})</TabsTrigger>
+          <TabsTrigger value="mensagens">Mensagens ({mensagens.length})</TabsTrigger>
           <TabsTrigger value="historico">Histórico</TabsTrigger>
         </TabsList>
 
         <TabsContent value="informacoes">
           <div className="grid gap-4 lg:grid-cols-2">
+            <div className="lg:col-span-2 empty:hidden">
+              <PosVenda
+                perfil={perfil}
+                base={base}
+                reservaId={r.id}
+                vendida={r.situacao.finaliza && !r.distratadaEm}
+                repasse={r.repasse ? { ...r.repasse, valorFinanciado: Number(r.repasse.valorFinanciado) } : null}
+                comissoes={r.comissoes.map((c) => ({ ...c, valor: Number(c.valor) }))}
+              />
+            </div>
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Cliente</CardTitle>
@@ -159,6 +184,17 @@ export async function FichaReserva({ perfil, id }: { perfil: Perfil; id: string 
                   </p>
                 )}
                 {r.motivoCancelamento && <p className="text-destructive">Motivo do cancelamento: {r.motivoCancelamento}</p>}
+                {r.cessoes.length > 0 && (
+                  <div className="mt-2 border-t pt-2">
+                    <p className="text-xs text-muted-foreground">Cessões de direitos</p>
+                    {r.cessoes.map((c) => (
+                      <p key={c.id}>
+                        {formatarData(c.criadoEm)}: {c.de.nome} → {c.para.nome}
+                        {Number(c.taxa) > 0 && ` · taxa ${formatarMoeda(c.taxa)}`}
+                      </p>
+                    ))}
+                  </div>
+                )}
                 {r.observacoes && <p className="text-muted-foreground">{r.observacoes}</p>}
               </CardContent>
             </Card>
@@ -260,6 +296,13 @@ export async function FichaReserva({ perfil, id }: { perfil: Perfil; id: string 
           </Card>
         </TabsContent>
 
+        <TabsContent value="mensagens">
+          <Card>
+            <CardContent>
+              <Chat perfil={perfil} entidade="Reserva" id={r.id} usuarioId={ctx.usuarioId} iniciais={mensagens} />
+            </CardContent>
+          </Card>
+        </TabsContent>
         <TabsContent value="historico">
           <Card>
             <CardContent>

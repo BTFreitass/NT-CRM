@@ -124,3 +124,35 @@ export function escopoReserva(ctx: Contexto): Prisma.ReservaWhereInput {
       return { ...base, id: NENHUM };
   }
 }
+
+/** Repasses: CORRESPONDENTE os da sua empresa; CORRETOR/IMOBILIARIA os das suas reservas; GESTOR todos. */
+export function escopoRepasse(ctx: Contexto): Prisma.RepasseWhereInput {
+  const base = { empresaId: ctx.empresaId };
+  switch (ctx.perfil) {
+    case "GESTOR":
+      return base;
+    case "CORRESPONDENTE":
+      return { ...base, correspondenteId: ctx.correspondenteId ?? NENHUM };
+    case "IMOBILIARIA":
+      return { ...base, reserva: { imobiliariaId: ctx.imobiliariaId ?? NENHUM } };
+    case "CORRETOR":
+      return { ...base, reserva: { corretorId: ctx.usuarioId } };
+    default:
+      return { ...base, id: NENHUM };
+  }
+}
+
+/** Comissões: CORRETOR só as próprias (como beneficiário); IMOBILIARIA as da imobiliária e da equipe; GESTOR todas. */
+export function escopoComissao(ctx: Contexto): Prisma.ComissaoWhereInput {
+  const base = { empresaId: ctx.empresaId };
+  switch (ctx.perfil) {
+    case "GESTOR":
+      return base;
+    case "IMOBILIARIA":
+      return { ...base, imobiliariaId: ctx.imobiliariaId ?? NENHUM };
+    case "CORRETOR":
+      return { ...base, corretorId: ctx.usuarioId, beneficiario: "CORRETOR" };
+    default:
+      return { ...base, id: NENHUM };
+  }
+}
