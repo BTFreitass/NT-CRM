@@ -30,7 +30,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
       { titulo: "Gestão de leads", href: `${base}/leads` },
       { titulo: "Andamento (kanban)", href: `${base}/leads/kanban` },
       { titulo: "Novo lead", href: `${base}/leads/novo` },
-      { titulo: "Funil de vendas", fase: 2 },
+      { titulo: "Funil de vendas", href: `${base}/funil` },
     ],
   };
   const disponibilidade: ItemMenu = {
