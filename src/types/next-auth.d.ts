@@ -1,0 +1,35 @@
+import type { Perfil } from "@/generated/prisma/enums";
+import "next-auth";
+import "next-auth/jwt";
+
+declare module "next-auth" {
+  interface User {
+    empresaId: string;
+    perfis: Perfil[];
+    imobiliariaId: string | null;
+    correspondenteId: string | null;
+  }
+  interface Session {
+    user: {
+      id: string;
+      name: string;
+      email: string;
+      empresaId: string;
+      perfis: Perfil[];
+      perfilAtivo: Perfil | null;
+      imobiliariaId: string | null;
+      correspondenteId: string | null;
+    };
+  }
+}
+
+declare module "next-auth/jwt" {
+  interface JWT {
+    usuarioId: string;
+    empresaId: string;
+    perfis: Perfil[];
+    perfilAtivo: Perfil | null;
+    imobiliariaId: string | null;
+    correspondenteId: string | null;
+  }
+}

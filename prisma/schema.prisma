@@ -1,0 +1,457 @@
+// NT CRM — schema do banco (Fase 1)
+// Regras: toda tabela de negócio tem empresaId (multi-empresa / SaaS).
+// Dinheiro em Decimal(14,2). CPF/CNPJ só dígitos.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────── Enums ─────────────────────────
+
+enum Perfil {
+  GESTOR
+  IMOBILIARIA
+  CORRETOR
+  CORRESPONDENTE
+  PDV
+  CLIENTE
+}
+
+enum Processo {
+  LEAD
+  PRECADASTRO
+  RESERVA
+  COMISSAO
+  REPASSE
+  ATENDIMENTO
+  ASSISTENCIA
+}
+
+enum TipoInteracao {
+  ANOTACAO
+  WHATSAPP
+  LIGACAO
+  EMAIL
+  VISITA
+  SMS
+  TAREFA
+}
+
+enum TipoEmpresa {
+  IMOBILIARIA
+  INCORPORADORA
+  CORRESPONDENTE
+}
+
+enum SituacaoUnidade {
+  DISPONIVEL
+  RESERVADA
+  VENDIDA
+  BLOQUEADA
+  EM_PROCESSO
+}
+
+enum StatusDocumento {
+  PENDENTE
+  OK
+  RECUSADO
+}
+
+enum Prioridade {
+  BAIXA
+  MEDIA
+  ALTA
+}
+
+// ───────────────────────── Empresa (tenant) ─────────────────────────
+
+model Empresa {
+  id        String      @id @default(cuid())
+  nome      String
+  slug      String      @unique
+  tipo      TipoEmpresa @default(IMOBILIARIA)
+  plano     String      @default("teste")
+  ativa     Boolean     @default(true)
+  criadoEm  DateTime    @default(now())
+
+  usuarios        Usuario[]
+  imobiliarias    Imobiliaria[]
+  correspondentes Correspondente[]
+  empreendimentos Empreendimento[]
+  pessoas         Pessoa[]
+  leads           Lead[]
+  situacoes       WorkflowSituacao[]
+}
+
+// ───────────────────────── Usuários e parceiros ─────────────────────────
+
+model Usuario {
+  id               String   @id @default(cuid())
+  empresaId        String
+  nome             String
+  email            String   @unique
+  senhaHash        String
+  telefone         String?
+  creci            String?
+  ativo            Boolean  @default(true)
+  totpSecret       String?
+  imobiliariaId    String?
+  correspondenteId String?
+  pessoaId         String?  @unique
+  criadoEm         DateTime @default(now())
+
+  empresa        Empresa         @relation(fields: [empresaId], references: [id])
+  imobiliaria    Imobiliaria?    @relation(fields: [imobiliariaId], references: [id])
+  correspondente Correspondente? @relation(fields: [correspondenteId], references: [id])
+  pessoa         Pessoa?         @relation(fields: [pessoaId], references: [id])
+  perfis         UsuarioPerfil[]
+
+  leadsResponsavel Lead[]          @relation("LeadCorretor")
+  interacoes       Interacao[]
+  tarefas          Tarefa[]
+  historicos       Historico[]
+  notificacoes     Notificacao[]
+  documentos       Documento[]
+  mensagens        Mensagem[]
+  tokens           TokenSenha[]
+
+  @@index([empresaId])
+  @@index([imobiliariaId])
+}
+
+model UsuarioPerfil {
+  usuarioId String
+  perfil    Perfil
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@id([usuarioId, perfil])
+}
+
+model TokenSenha {
+  id        String    @id @default(cuid())
+  usuarioId String
+  tokenHash String    @unique
+  expiraEm  DateTime
+  usadoEm   DateTime?
+  criadoEm  DateTime  @default(now())
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+}
+
+model Imobiliaria {
+  id           String   @id @default(cuid())
+  empresaId    String
+  razaoSocial  String
+  nomeFantasia String
+  cnpj         String
+  creci        String?
+  email        String?
+  telefone     String?
+  ativa        Boolean  @default(true)
+  criadoEm     DateTime @default(now())
+
+  empresa         Empresa                     @relation(fields: [empresaId], references: [id])
+  usuarios        Usuario[]
+  empreendimentos EmpreendimentoImobiliaria[]
+  leads           Lead[]
+
+  @@unique([empresaId, cnpj])
+}
+
+model Correspondente {
+  id          String   @id @default(cuid())
+  empresaId   String
+  razaoSocial String
+  cnpj        String
+  bancos      String[]
+  ativo       Boolean  @default(true)
+  criadoEm    DateTime @default(now())
+
+  empresa         Empresa                        @relation(fields: [empresaId], references: [id])
+  usuarios        Usuario[]
+  empreendimentos EmpreendimentoCorrespondente[]
+
+  @@unique([empresaId, cnpj])
+}
+
+// ───────────────────────── Empreendimentos ─────────────────────────
+
+model Empreendimento {
+  id              String    @id @default(cuid())
+  empresaId       String
+  nome            String
+  cidade          String
+  uf              String    @db.Char(2)
+  endereco        String?
+  statusObra      String    @default("Lançamento")
+  percentualObra  Int       @default(0)
+  previsaoEntrega DateTime?
+  descricao       String?
+  capaUrl         String?
+  ativo           Boolean   @default(true)
+  criadoEm        DateTime  @default(now())
+
+  empresa         Empresa                        @relation(fields: [empresaId], references: [id])
+  etapas          Etapa[]
+  imobiliarias    EmpreendimentoImobiliaria[]
+  correspondentes EmpreendimentoCorrespondente[]
+  leads           Lead[]
+
+  @@index([empresaId])
+}
+
+model EmpreendimentoImobiliaria {
+  empreendimentoId String
+  imobiliariaId    String
+
+  empreendimento Empreendimento @relation(fields: [empreendimentoId], references: [id], onDelete: Cascade)
+  imobiliaria    Imobiliaria    @relation(fields: [imobiliariaId], references: [id], onDelete: Cascade)
+
+  @@id([empreendimentoId, imobiliariaId])
+}
+
+model EmpreendimentoCorrespondente {
+  empreendimentoId String
+  correspondenteId String
+
+  empreendimento Empreendimento @relation(fields: [empreendimentoId], references: [id], onDelete: Cascade)
+  correspondente Correspondente @relation(fields: [correspondenteId], references: [id], onDelete: Cascade)
+
+  @@id([empreendimentoId, correspondenteId])
+}
+
+model Etapa {
+  id               String @id @default(cuid())
+  empresaId        String
+  empreendimentoId String
+  nome             String
+  ordem            Int    @default(0)
+
+  empreendimento Empreendimento @relation(fields: [empreendimentoId], references: [id], onDelete: Cascade)
+  blocos         Bloco[]
+
+  @@index([empreendimentoId])
+}
+
+/// Bloco ou quadra
+model Bloco {
+  id        String @id @default(cuid())
+  empresaId String
+  etapaId   String
+  nome      String
+  ordem     Int    @default(0)
+
+  etapa    Etapa     @relation(fields: [etapaId], references: [id], onDelete: Cascade)
+  unidades Unidade[]
+
+  @@index([etapaId])
+}
+
+model Unidade {
+  id             String          @id @default(cuid())
+  empresaId      String
+  blocoId        String
+  numero         String
+  tipologia      String
+  andar          Int?
+  areaPrivativa  Decimal         @db.Decimal(10, 2)
+  areaTotal      Decimal         @db.Decimal(10, 2)
+  areaTerreno    Decimal?        @db.Decimal(10, 2)
+  fracaoIdeal    Decimal?        @db.Decimal(12, 8)
+  situacao       SituacaoUnidade @default(DISPONIVEL)
+  motivoBloqueio String?
+
+  bloco Bloco @relation(fields: [blocoId], references: [id], onDelete: Cascade)
+
+  @@unique([blocoId, numero])
+  @@index([empresaId])
+}
+
+// ───────────────────────── Pessoas e leads ─────────────────────────
+
+model Pessoa {
+  id            String    @id @default(cuid())
+  empresaId     String
+  nome          String
+  cpf           String?
+  email         String?
+  telefone      String?
+  nascimento    DateTime?
+  estadoCivil   String?
+  profissao     String?
+  rendaFamiliar Decimal?  @db.Decimal(14, 2)
+  cep           String?
+  endereco      String?
+  numero        String?
+  bairro        String?
+  cidade        String?
+  uf            String?   @db.Char(2)
+  criadoEm      DateTime  @default(now())
+
+  empresa Empresa  @relation(fields: [empresaId], references: [id])
+  leads   Lead[]
+  usuario Usuario?
+
+  @@unique([empresaId, cpf])
+  @@index([empresaId, telefone])
+  @@index([empresaId, email])
+}
+
+model Lead {
+  id               String    @id @default(cuid())
+  empresaId        String
+  pessoaId         String
+  empreendimentoId String?
+  corretorId       String?
+  imobiliariaId    String?
+  situacaoId       String
+  origem           String
+  midia            String?
+  pdv              String?
+  score            Int       @default(0)
+  tags             String[]
+  vencimentoEm     DateTime?
+  motivoPerda      String?
+  criadoEm         DateTime  @default(now())
+  atualizadoEm     DateTime  @updatedAt
+
+  empresa        Empresa          @relation(fields: [empresaId], references: [id])
+  pessoa         Pessoa           @relation(fields: [pessoaId], references: [id])
+  empreendimento Empreendimento?  @relation(fields: [empreendimentoId], references: [id])
+  corretor       Usuario?         @relation("LeadCorretor", fields: [corretorId], references: [id])
+  imobiliaria    Imobiliaria?     @relation(fields: [imobiliariaId], references: [id])
+  situacao       WorkflowSituacao @relation(fields: [situacaoId], references: [id])
+  interacoes     Interacao[]
+  tarefas        Tarefa[]
+
+  @@index([empresaId, corretorId])
+  @@index([empresaId, imobiliariaId])
+  @@index([empresaId, situacaoId])
+}
+
+model Interacao {
+  id        String        @id @default(cuid())
+  empresaId String
+  leadId    String?
+  reservaId String?
+  tipo      TipoInteracao
+  texto     String
+  anexoUrl  String?
+  usuarioId String
+  criadoEm  DateTime      @default(now())
+
+  lead    Lead?   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  usuario Usuario @relation(fields: [usuarioId], references: [id])
+
+  @@index([leadId])
+}
+
+model Tarefa {
+  id            String        @id @default(cuid())
+  empresaId     String
+  leadId        String?
+  reservaId     String?
+  tipo          TipoInteracao @default(TAREFA)
+  titulo        String
+  dataHora      DateTime
+  prioridade    Prioridade    @default(MEDIA)
+  concluida     Boolean       @default(false)
+  responsavelId String
+  criadoEm      DateTime      @default(now())
+
+  lead        Lead?   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  responsavel Usuario @relation(fields: [responsavelId], references: [id])
+
+  @@index([empresaId, responsavelId, dataHora])
+  @@index([leadId])
+}
+
+// ───────────────────────── Transversais ─────────────────────────
+
+model WorkflowSituacao {
+  id                     String   @id @default(cuid())
+  empresaId              String
+  processo               Processo
+  nome                   String
+  cor                    String   @default("#64748b")
+  ordem                  Int      @default(0)
+  prazoHoras             Int?
+  finaliza               Boolean  @default(false)
+  cancela                Boolean  @default(false)
+  camposObrigatorios     String[]
+  documentosObrigatorios String[]
+  ativa                  Boolean  @default(true)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+  leads   Lead[]
+
+  @@index([empresaId, processo, ordem])
+}
+
+model Historico {
+  id         String   @id @default(cuid())
+  empresaId  String
+  entidade   String
+  entidadeId String
+  campo      String
+  antes      String?
+  depois     String?
+  usuarioId  String?
+  criadoEm   DateTime @default(now())
+
+  usuario Usuario? @relation(fields: [usuarioId], references: [id])
+
+  @@index([entidade, entidadeId])
+}
+
+model Notificacao {
+  id        String   @id @default(cuid())
+  empresaId String
+  usuarioId String
+  titulo    String
+  texto     String
+  link      String?
+  lida      Boolean  @default(false)
+  criadoEm  DateTime @default(now())
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId, lida])
+}
+
+model Documento {
+  id           String          @id @default(cuid())
+  empresaId    String
+  entidade     String
+  entidadeId   String
+  tipo         String
+  nomeArquivo  String
+  url          String
+  status       StatusDocumento @default(PENDENTE)
+  enviadoPorId String
+  criadoEm     DateTime        @default(now())
+
+  enviadoPor Usuario @relation(fields: [enviadoPorId], references: [id])
+
+  @@index([entidade, entidadeId])
+}
+
+model Mensagem {
+  id         String   @id @default(cuid())
+  empresaId  String
+  entidade   String
+  entidadeId String
+  autorId    String
+  texto      String
+  criadoEm   DateTime @default(now())
+
+  autor Usuario @relation(fields: [autorId], references: [id])
+
+  @@index([entidade, entidadeId])
+}

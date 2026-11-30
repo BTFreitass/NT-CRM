@@ -1,0 +1,108 @@
+import type { Perfil } from "@/generated/prisma/enums";
+
+/** Rota base e nome de cada painel. */
+export const PAINEIS: Record<Perfil, { rota: string; nome: string; descricao: string }> = {
+  GESTOR: { rota: "/gestor", nome: "Gestor", descricao: "Administração, cadastros e relatórios" },
+  IMOBILIARIA: { rota: "/imobiliaria", nome: "Imobiliária", descricao: "Leads e resultados da sua equipe" },
+  CORRETOR: { rota: "/corretor", nome: "Corretor", descricao: "Seus leads, agenda e disponibilidade" },
+  CORRESPONDENTE: { rota: "/correspondente", nome: "Correspondente", descricao: "Análise de crédito e repasse" },
+  PDV: { rota: "/pdv", nome: "Ponto de Venda", descricao: "Recepção do estande e corretor da vez" },
+  CLIENTE: { rota: "/cliente", nome: "Portal do Cliente", descricao: "Suas unidades, boletos e obra" },
+};
+
+export const ROTA_PARA_PERFIL: { prefixo: string; perfil: Perfil }[] = (
+  Object.entries(PAINEIS) as [Perfil, (typeof PAINEIS)[Perfil]][]
+).map(([perfil, p]) => ({ prefixo: p.rota, perfil }));
+
+export function perfilDaRota(pathname: string): Perfil | null {
+  const achado = ROTA_PARA_PERFIL.find((r) => pathname === r.prefixo || pathname.startsWith(r.prefixo + "/"));
+  return achado?.perfil ?? null;
+}
+
+export type ItemMenu = { titulo: string; href?: string; fase?: number; itens?: ItemMenu[] };
+
+/** Menu superior por painel (módulos com dropdown, como no CV). `fase` = disponível na fase N. */
+export function menuDoPainel(perfil: Perfil): ItemMenu[] {
+  const base = PAINEIS[perfil].rota;
+  const leads: ItemMenu = {
+    titulo: "Leads",
+    itens: [
+      { titulo: "Gestão de leads", href: `${base}/leads` },
+      { titulo: "Andamento (kanban)", href: `${base}/leads/kanban` },
+      { titulo: "Novo lead", href: `${base}/leads/novo` },
+      { titulo: "Funil de vendas", fase: 2 },
+    ],
+  };
+  const disponibilidade: ItemMenu = {
+    titulo: "Disponibilidade",
+    itens: [
+      { titulo: "Espelho de vendas", href: `${base}/disponibilidade` },
+      { titulo: "Tabelas de preço", fase: 2 },
+    ],
+  };
+  const agenda: ItemMenu = { titulo: "Agenda", href: `${base}/agenda` };
+
+  switch (perfil) {
+    case "CORRETOR":
+      return [
+        { titulo: "Início", href: base },
+        leads,
+        { titulo: "Pré-cadastros", fase: 2 },
+        disponibilidade,
+        { titulo: "Reservas", fase: 2 },
+        { titulo: "Financeiro", itens: [{ titulo: "Comissões", fase: 3 }] },
+        agenda,
+      ];
+    case "IMOBILIARIA":
+      return [
+        { titulo: "Início", href: base },
+        leads,
+        disponibilidade,
+        { titulo: "Equipe", fase: 2 },
+        { titulo: "Reservas", fase: 2 },
+        { titulo: "Comissões", fase: 3 },
+        agenda,
+      ];
+    case "GESTOR":
+      return [
+        { titulo: "Início", href: base },
+        leads,
+        disponibilidade,
+        {
+          titulo: "Cadastros",
+          itens: [
+            { titulo: "Empreendimentos", href: `${base}/empreendimentos` },
+            { titulo: "Imobiliárias e corretores", fase: 2 },
+            { titulo: "Correspondentes", fase: 3 },
+          ],
+        },
+        { titulo: "Venda", itens: [{ titulo: "Reservas", fase: 2 }, { titulo: "Comissões", fase: 3 }] },
+        agenda,
+        {
+          titulo: "Configurações",
+          itens: [{ titulo: "Workflow", href: `${base}/configuracoes/workflow` }],
+        },
+      ];
+    case "CORRESPONDENTE":
+      return [
+        { titulo: "Início", href: base },
+        disponibilidade,
+        { titulo: "Pré-cadastros", fase: 3 },
+        { titulo: "Repasses", fase: 3 },
+      ];
+    case "PDV":
+      return [
+        { titulo: "Início", href: base },
+        disponibilidade,
+        { titulo: "Recepção", fase: 4 },
+        { titulo: "Corretor da vez", fase: 4 },
+      ];
+    case "CLIENTE":
+      return [
+        { titulo: "Início", href: base },
+        { titulo: "Minhas unidades", fase: 5 },
+        { titulo: "Financeiro", fase: 5 },
+        { titulo: "Obra", fase: 5 },
+      ];
+  }
+}

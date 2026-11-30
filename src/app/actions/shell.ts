@@ -1,0 +1,32 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { exigirContexto, signOut, unstable_update } from "@/lib/auth";
+import type { Perfil } from "@/generated/prisma/enums";
+import { buscaGlobal, type ResultadoBusca } from "@/modules/busca/busca.service";
+import { marcarTodasComoLidas } from "@/modules/notificacoes/notificacoes.service";
+import { executar, type Resultado } from "@/lib/result";
+import { PAINEIS } from "@/lib/paineis";
+import { redirect } from "next/navigation";
+
+export async function buscarAction(perfil: Perfil, termo: string): Promise<Resultado<ResultadoBusca[]>> {
+  return executar(async () => buscaGlobal(await exigirContexto(perfil), termo));
+}
+
+export async function marcarNotificacoesLidasAction(perfil: Perfil): Promise<Resultado<undefined>> {
+  return executar(async () => {
+    await marcarTodasComoLidas(await exigirContexto(perfil));
+    revalidatePath(PAINEIS[perfil].rota, "layout");
+    return undefined;
+  });
+}
+
+export async function escolherPainelAction(perfil: Perfil) {
+  await exigirContexto(perfil);
+  await unstable_update({ perfilAtivo: perfil } as never);
+  redirect(PAINEIS[perfil].rota);
+}
+
+export async function sairAction() {
+  await signOut({ redirectTo: "/login" });
+}
