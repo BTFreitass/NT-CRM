@@ -67,6 +67,10 @@ const LEADS: {
 async function limpar() {
   // Ordem respeita as chaves estrangeiras.
   await prisma.$transaction([
+    prisma.imovelAvulso.deleteMany(),
+    prisma.comunicado.deleteMany(),
+    prisma.materialEmpreendimento.deleteMany(),
+    prisma.templateMensagem.deleteMany(),
     prisma.faturaSaaS.deleteMany(),
     prisma.analiseIA.deleteMany(),
     prisma.pesquisaSatisfacao.deleteMany(),
@@ -159,7 +163,7 @@ async function garantirPadroes(empresaId: string) {
  * Roda uma vez por banco (marcada em Historico) e SÓ se todos os usuários forem os de
  * demonstração; havendo qualquer usuário real, não apaga nada.
  */
-const RECRIACAO_DEMO = "recriacao-demo-2026-11-30-fase5-saas";
+const RECRIACAO_DEMO = "recriacao-demo-2026-11-30-expansao-comercial";
 const DOMINIOS_DEMO = ["@ntcrm.com.br", "@exemplo.com.br"];
 
 async function recriacaoDemoPendente() {
@@ -232,13 +236,16 @@ async function main() {
     nome: string,
     email: string,
     perfis: ("GESTOR" | "IMOBILIARIA" | "CORRETOR" | "CORRESPONDENTE" | "PDV")[],
-    extra: { imobiliariaId?: string; correspondenteId?: string; creci?: string; telefone?: string } = {},
+    extra: { imobiliariaId?: string; correspondenteId?: string; creci?: string; telefone?: string; superAdmin?: boolean } = {},
   ) =>
     prisma.usuario.create({
       data: { empresaId: E, nome, email, senhaHash, ...extra, perfis: { create: perfis.map((perfil) => ({ perfil })) } },
     });
 
-  await criarUsuario("Bruno Freitas", "gestor@ntcrm.com.br", ["GESTOR", "CORRETOR"], { telefone: "79999990000" });
+  const gestorPrincipal = await criarUsuario("Bruno Freitas", "gestor@ntcrm.com.br", ["GESTOR", "CORRETOR"], {
+    telefone: "79999990000",
+    superAdmin: true,
+  });
   const gerente = await criarUsuario("Juliana Moraes", "imobiliaria@ntcrm.com.br", ["IMOBILIARIA"], {
     imobiliariaId: imobiliaria.id,
     telefone: "79999990001",
@@ -754,6 +761,120 @@ async function main() {
           rendaMensal: 6100,
         },
         criadoEm: dias(-2, 16, 30),
+      },
+    ],
+  });
+
+  // ── Expansão comercial: materiais, comunicados, templates WhatsApp e imóveis avulsos ──
+  await prisma.templateMensagem.createMany({
+    data: [
+      {
+        empresaId: E,
+        titulo: "Boas-vindas",
+        texto: "Olá {{nome}}! Sou {{corretor}} da NT Imóveis. Recebi seu interesse no {{empreendimento}} e já separei as melhores unidades para você. Podemos falar agora?",
+      },
+      {
+        empresaId: E,
+        titulo: "Convite para decorado",
+        texto: "Oi {{nome}}, tudo bem? Estamos com plantão especial no {{empreendimento}} esta semana! Posso agendar sua visita ao decorado?",
+      },
+      {
+        empresaId: E,
+        titulo: "Simulação com FGTS",
+        texto: "Olá {{nome}}! Montei uma simulação facilitada para o {{empreendimento}} usando FGTS. Posso te enviar aqui pelo WhatsApp?",
+      },
+    ],
+  });
+
+  await prisma.materialEmpreendimento.createMany({
+    data: [
+      {
+        empresaId: E,
+        empreendimentoId: empreendimento.id,
+        titulo: "Book de Vendas · Residencial Vila Nova",
+        tipo: "BOOK",
+        url: "https://nt-crm-eight.vercel.app/gestor/disponibilidade",
+        descricao: "Apresentação completa com diferenciais, áreas comuns e memorial descritivo.",
+      },
+      {
+        empresaId: E,
+        empreendimentoId: empreendimento.id,
+        titulo: "Plantas Humanizadas (2 e 3 quartos)",
+        tipo: "PLANTA",
+        url: "https://nt-crm-eight.vercel.app/gestor/tabelas-preco",
+        descricao: "Plantas baixas em alta resolução para envio aos clientes.",
+      },
+    ],
+  });
+
+  await prisma.comunicado.createMany({
+    data: [
+      {
+        empresaId: E,
+        titulo: "Campanha de Dezembro: ITBI + Registro grátis",
+        conteudo: "Todas as reservas aprovadas até 20/12 no Residencial Vila Nova ganham documentação gratuita e bônus de R$ 1.500 para o corretor na escritura!",
+        destaque: true,
+        autorId: gestorPrincipal.id,
+        criadoEm: dias(-1, 9, 0),
+      },
+      {
+        empresaId: E,
+        titulo: "Novo fluxo de Proposta em PDF disponível",
+        conteudo: "Agora você pode gerar a proposta comercial em PDF diretamente na ficha da reserva e enviar ao cliente em segundos.",
+        destaque: false,
+        autorId: gestorPrincipal.id,
+        criadoEm: dias(-3, 14, 0),
+      },
+    ],
+  });
+
+  await prisma.imovelAvulso.createMany({
+    data: [
+      {
+        empresaId: E,
+        codigo: "AP-301",
+        titulo: "Apartamento 3/4 com varanda gourmet nos Jardins",
+        tipo: "Apartamento",
+        finalidade: "VENDA",
+        status: "DISPONIVEL",
+        valorVenda: 685_000,
+        condominio: 780,
+        iptu: 1_400,
+        areaUtil: 108,
+        quartos: 3,
+        suites: 1,
+        banheiros: 3,
+        vagas: 2,
+        bairro: "Jardins",
+        cidade: "Aracaju",
+        uf: "SE",
+        descricao: "Nascente total, móveis planejados, pronto para morar.",
+        proprietarioNome: "Roberto Mendonça",
+        publicarPortais: true,
+        captadorId: corretores[0].id,
+      },
+      {
+        empresaId: E,
+        codigo: "CS-105",
+        titulo: "Casa em condomínio fechado na Aruana",
+        tipo: "Casa",
+        finalidade: "AMBOS",
+        status: "DISPONIVEL",
+        valorVenda: 920_000,
+        valorLocacao: 4_800,
+        condominio: 650,
+        areaUtil: 180,
+        quartos: 4,
+        suites: 2,
+        banheiros: 4,
+        vagas: 3,
+        bairro: "Aruana",
+        cidade: "Aracaju",
+        uf: "SE",
+        descricao: "Piscina privativa, espaço gourmet e energia solar.",
+        proprietarioNome: "Cláudia Ferreira",
+        publicarPortais: true,
+        captadorId: corretores[1].id,
       },
     ],
   });

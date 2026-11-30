@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { enviarEmail } from "@/lib/email";
 import { ErroNegocio } from "@/lib/result";
 import { gerarCodigosBackup, gerarSegredoTotp, hashCodigoBackup, montarOtpAuthUri, verificarCodigoTotp } from "./totp";
 
@@ -62,7 +63,12 @@ export async function solicitarRecuperacao(email: string, baseUrl: string) {
     data: { usuarioId: usuario.id, tokenHash: hashToken(token), expiraEm: new Date(Date.now() + 3_600_000) },
   });
   const link = `${baseUrl}/redefinir-senha?token=${token}`;
-  console.info(`[e-mail] Para: ${usuario.email} · Assunto: Redefinir senha do NT CRM · Link: ${link}`);
+  await enviarEmail({
+    para: usuario.email,
+    assunto: "Redefinir senha · NT CRM",
+    texto: `Olá ${usuario.nome}, use este link (válido por 1 hora) para criar uma nova senha no NT CRM: ${link}`,
+    html: `<p>Olá <strong>${usuario.nome}</strong>,</p><p>Recebemos uma solicitação para redefinir sua senha no <strong>NT CRM</strong>.</p><p><a href="${link}" style="display:inline-block;padding:10px 18px;background:#e3261c;color:#fff;text-decoration:none;border-radius:6px;">Redefinir minha senha</a></p><p style="font-size:12px;color:#666;">Este link expira em 1 hora. Se você não solicitou, ignore este e-mail.</p>`,
+  });
 }
 
 export async function redefinirSenha(token: string, novaSenha: string) {

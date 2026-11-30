@@ -45,6 +45,12 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
     itens: [
       { titulo: "Espelho de vendas", href: `${base}/disponibilidade` },
       { titulo: "Tabelas de preço", href: `${base}/tabelas-preco` },
+      ...(perfil === "GESTOR" || perfil === "IMOBILIARIA" || perfil === "CORRETOR"
+        ? [
+            { titulo: "Imóveis avulsos", href: `${base}/imoveis` },
+            { titulo: "Materiais e avisos", href: `${base}/materiais` },
+          ]
+        : []),
     ],
   };
   const agenda: ItemMenu = { titulo: "Agenda", href: `${base}/agenda` };
@@ -153,6 +159,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
             { titulo: "Webhooks e vencimentos", href: `${base}/configuracoes/webhooks` },
             { titulo: "Integrações", href: `${base}/configuracoes/integracoes` },
             { titulo: "Plano e cobrança", href: `${base}/configuracoes/plano` },
+            { titulo: "Super-Admin (SaaS)", href: "/super-admin" },
           ],
         },
       ];

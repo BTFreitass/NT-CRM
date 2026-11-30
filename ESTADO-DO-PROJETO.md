@@ -68,12 +68,14 @@ Todas as 5 fases planejadas foram concluídas! Os próximos passos recomendados 
 
 ---
 
-## 💡 Preparação para SaaS (comercialização)
-1. ✅ **Área de planos e cobrança** (`/gestor/configuracoes/plano`) — planos, limites por empresa, faturas e controle de inadimplência
+## 💡 Preparação para SaaS e Expansão Comercial
+1. ✅ **Área de planos e cobrança real** (`/gestor/configuracoes/plano` + integração **Asaas** `/api/webhooks/asaas`) — planos, limites, faturas PIX/boleto e controle de inadimplência
 2. ✅ **Importação de dados** (`/gestor/leads/importar`) — upload/colagem de planilhas CSV com deduplicação e roleta
-3. ✅ **Cadastro de nova empresa (onboarding)** (`/cadastro`) — criação self-service com trial de 14 dias, workflow e contrato padrão
-4. ⏳ **Jurídico e segurança** — contrato SaaS, termos de uso, política de privacidade (LGPD), rotina de backup
-5. ⏳ **Piloto** — usar 2 a 3 meses na própria imobiliária antes de vender
+3. ✅ **Cadastro de nova empresa (onboarding)** (`/cadastro`) — criação self-service com trial de 14 dias, aceite LGPD, workflow e contrato padrão
+4. ✅ **LGPD e jurídico** (`/termos` e `/privacidade`) — Termos de Uso, Política de Privacidade LGPD e registro de aceite no cadastro
+5. ✅ **Painel Super-Admin** (`/super-admin`) — gestão global de empresas clientes, MRR, troca de planos e bloqueio/liberação
+6. ✅ **Expansão comercial** — E-mail transacional (**Resend**), Templates WhatsApp 1 clique (`wa.me`), Proposta comercial PDF (`/proposta/[id]`), Central de Materiais & Comunicados (`/gestor/materiais`), e **Imóveis Avulsos / Revenda + Feed XML Portais** (`/api/portais/xml/[slug]`)
+7. ⏳ **Piloto** — usar 2 a 3 meses na própria imobiliária antes de vender em escala
 
 ---
 

@@ -6,14 +6,16 @@ import { agoraMs, diaSP } from "@/lib/datas";
 import { PAINEIS } from "@/lib/paineis";
 import { fichaLead } from "@/modules/leads/leads.service";
 import { podeTransferirLead } from "@/modules/leads/leads.policy";
+import { listarTemplatesAtivos } from "@/modules/comercial/comercial.service";
 import { CabecalhoLead } from "./CabecalhoLead";
 import { AbasLead } from "./AbasLead";
+import { WhatsAppTemplates } from "./WhatsAppTemplates";
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
 export async function FichaLead({ perfil, id, aba }: { perfil: Perfil; id: string; aba?: string }) {
   const ctx = await exigirContexto(perfil);
-  const f = await fichaLead(ctx, id);
+  const [f, templates] = await Promise.all([fichaLead(ctx, id), listarTemplatesAtivos(ctx.empresaId)]);
   if (!f) notFound();
   const { lead, opcoes } = f;
   const base = PAINEIS[perfil].rota;
@@ -50,6 +52,17 @@ export async function FichaLead({ perfil, id, aba }: { perfil: Perfil; id: strin
         }}
         situacoes={opcoes.situacoes.map((s) => ({ id: s.id, nome: s.nome, cor: s.cor, cancela: s.cancela }))}
         corretores={podeTransferirLead(ctx) ? opcoes.corretores.map((c) => ({ id: c.id, nome: c.nome })) : null}
+      />
+      <WhatsAppTemplates
+        perfil={perfil}
+        leadId={lead.id}
+        telefone={p.telefone}
+        variaveis={{
+          nome: p.nome.split(" ")[0],
+          empreendimento: lead.empreendimento?.nome ?? "nosso empreendimento",
+          corretor: lead.corretor?.nome ?? ctx.nome,
+        }}
+        templates={templates}
       />
       <AbasLead
         perfil={perfil}

@@ -16,6 +16,7 @@ export const onboardingSchema = z.object({
   email: z.string().trim().email("Informe um e-mail válido."),
   telefone: z.string().trim().optional(),
   senha: z.string().min(8, "A senha precisa ter pelo menos 8 caracteres."),
+  aceiteTermos: z.literal(true, { error: "Você precisa aceitar os Termos de Uso e a Política de Privacidade (LGPD)." }),
 });
 
 function gerarSlugBase(nome: string): string {
@@ -64,6 +65,8 @@ export async function cadastrarNovaEmpresa(dados: unknown) {
         limiteLeads: plano.limiteLeads,
         limiteEmpreendimentos: plano.limiteEmpreendimentos,
         valorMensal: plano.valorMensal,
+        aceiteTermosEm: new Date(),
+        versaoTermos: "2026.1",
       },
     });
 

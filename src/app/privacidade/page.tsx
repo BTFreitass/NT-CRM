@@ -1,0 +1,48 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Logo } from "@/components/shared/Logo";
+
+export const metadata: Metadata = { title: "Política de Privacidade (LGPD) · NT CRM" };
+
+export default function PrivacidadePage() {
+  return (
+    <div className="min-h-screen bg-muted/30 py-10 px-4">
+      <article className="mx-auto max-w-3xl rounded-xl border bg-background p-8 shadow-sm space-y-5 text-sm leading-relaxed">
+        <div className="flex items-center justify-between border-b pb-4">
+          <Logo />
+          <Link href="/cadastro" className="text-xs text-primary hover:underline">
+            Voltar ao cadastro
+          </Link>
+        </div>
+        <h1 className="text-2xl font-bold">Política de Privacidade e LGPD (Versão 2026.1)</h1>
+        <p className="text-muted-foreground">Em conformidade com a Lei nº 13.709/2018 (LGPD)</p>
+
+        <section className="space-y-2">
+          <h2 className="text-base font-semibold">1. Papéis no Tratamento de Dados</h2>
+          <p>
+            A empresa cliente (imobiliária, incorporadora ou correspondente) atua como <strong>Controladora</strong> dos dados pessoais
+            de seus leads e compradores. O <strong>NT CRM</strong> atua como <strong>Operador</strong>, tratando os dados exclusivamente
+            para execução das funcionalidades contratadas.
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="text-base font-semibold">2. Medidas Técnicas de Proteção</h2>
+          <p>
+            Adotamos isolamento estrito por empresa (<code>empresaId</code>), mascaramento de CPF em listagens, controle de acesso por
+            perfil, trilha de auditoria (<code>Historico</code>), criptografia de senhas (bcrypt), autenticação em duas etapas (2FA TOTP)
+            e URLs assinadas para documentos privados.
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="text-base font-semibold">3. Direitos dos Titulares</h2>
+          <p>
+            Solicitações de acesso, correção, portabilidade ou eliminação de dados pessoais podem ser atendidas diretamente pelo Gestor
+            da empresa contratante ou pelo canal de privacidade da plataforma.
+          </p>
+        </section>
+      </article>
+    </div>
+  );
+}

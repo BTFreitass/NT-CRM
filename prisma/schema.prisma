@@ -142,6 +142,20 @@ enum StatusFatura {
   CANCELADA
 }
 
+enum FinalidadeImovel {
+  VENDA
+  LOCACAO
+  AMBOS
+}
+
+enum StatusImovelAvulso {
+  DISPONIVEL
+  RESERVADO
+  VENDIDO
+  ALUGADO
+  INATIVO
+}
+
 // ───────────────────────── Empresa (tenant) ─────────────────────────
 
 model Empresa {
@@ -157,6 +171,9 @@ model Empresa {
   limiteEmpreendimentos Int              @default(5)
   valorMensal           Decimal          @default(0) @db.Decimal(14, 2)
   bloqueadaMotivo       String?
+  asaasCustomerId       String?
+  aceiteTermosEm        DateTime?
+  versaoTermos          String?
   ativa                 Boolean          @default(true)
   criadoEm              DateTime         @default(now())
 
@@ -186,6 +203,10 @@ model Empresa {
   pesquisas          PesquisaSatisfacao[]
   analisesIA         AnaliseIA[]
   faturasSaaS        FaturaSaaS[]
+  templatesMensagem  TemplateMensagem[]
+  materiais          MaterialEmpreendimento[]
+  comunicados        Comunicado[]
+  imoveisAvulsos     ImovelAvulso[]
 }
 
 // ───────────────────────── Usuários e parceiros ─────────────────────────
@@ -199,6 +220,7 @@ model Usuario {
   telefone         String?
   creci            String?
   ativo            Boolean  @default(true)
+  superAdmin       Boolean  @default(false)
   totpSecret       String?
   totpAtivo        Boolean  @default(false)
   totpBackupHashes String[] @default([])
@@ -229,6 +251,8 @@ model Usuario {
   plantoes         Plantao[]
   chamadosResp     ChamadoAssistencia[] @relation("ChamadoResponsavel")
   analisesIA       AnaliseIA[]
+  comunicados      Comunicado[]
+  imoveisCaptados  ImovelAvulso[]
 
   @@index([empresaId])
   @@index([imobiliariaId])
@@ -326,6 +350,7 @@ model Empreendimento {
   plantoes          Plantao[]
   webhooksEntrada   WebhookEntrada[]
   etapasObra        EtapaObra[]
+  materiais         MaterialEmpreendimento[]
 
   @@index([empresaId])
 }
@@ -1188,12 +1213,100 @@ model FaturaSaaS {
   plano         String
   valor         Decimal      @db.Decimal(14, 2)
   vencimento    DateTime
-  status        StatusFatura @default(ABERTA)
-  linkPagamento String?
+  status         StatusFatura @default(ABERTA)
+  asaasPaymentId String?      @unique
+  linkPagamento  String?
   pagoEm        DateTime?
   criadoEm      DateTime     @default(now())
 
   empresa Empresa @relation(fields: [empresaId], references: [id])
 
   @@index([empresaId, status, vencimento])
+}
+
+
+// ───────────────────────── Expansão comercial, materiais e imóveis avulsos ─────────────────────────
+
+model TemplateMensagem {
+  id        String   @id @default(cuid())
+  empresaId String
+  titulo    String
+  categoria String   @default("WhatsApp")
+  texto     String
+  ativo     Boolean  @default(true)
+  criadoEm  DateTime @default(now())
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@index([empresaId, ativo])
+}
+
+model MaterialEmpreendimento {
+  id               String   @id @default(cuid())
+  empresaId        String
+  empreendimentoId String?
+  titulo           String
+  tipo             String   @default("BOOK")
+  url              String
+  descricao        String?
+  criadoEm         DateTime @default(now())
+
+  empresa        Empresa         @relation(fields: [empresaId], references: [id])
+  empreendimento Empreendimento? @relation(fields: [empreendimentoId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId, empreendimentoId])
+}
+
+model Comunicado {
+  id        String   @id @default(cuid())
+  empresaId String
+  titulo    String
+  conteudo  String
+  destaque  Boolean  @default(false)
+  autorId   String
+  criadoEm  DateTime @default(now())
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+  autor   Usuario @relation(fields: [autorId], references: [id])
+
+  @@index([empresaId, criadoEm])
+}
+
+/// Imóvel avulso / revenda / locação (terceiros) com suporte a feed XML para portais.
+model ImovelAvulso {
+  id                   String             @id @default(cuid())
+  empresaId            String
+  codigo               String
+  titulo               String
+  tipo                 String
+  finalidade           FinalidadeImovel   @default(VENDA)
+  status               StatusImovelAvulso @default(DISPONIVEL)
+  valorVenda           Decimal?           @db.Decimal(14, 2)
+  valorLocacao         Decimal?           @db.Decimal(14, 2)
+  condominio           Decimal?           @db.Decimal(14, 2)
+  iptu                 Decimal?           @db.Decimal(14, 2)
+  areaUtil             Decimal?           @db.Decimal(10, 2)
+  quartos              Int                @default(0)
+  suites               Int                @default(0)
+  banheiros            Int                @default(1)
+  vagas                Int                @default(0)
+  cep                  String?
+  endereco             String?
+  bairro               String
+  cidade               String
+  uf                   String             @db.Char(2)
+  descricao            String?
+  fotoCapaUrl          String?
+  proprietarioNome     String?
+  proprietarioTelefone String?
+  publicarPortais      Boolean            @default(true)
+  captadorId           String?
+  criadoEm             DateTime           @default(now())
+  atualizadoEm         DateTime           @updatedAt
+
+  empresa  Empresa  @relation(fields: [empresaId], references: [id])
+  captador Usuario? @relation(fields: [captadorId], references: [id], onDelete: SetNull)
+
+  @@unique([empresaId, codigo])
+  @@index([empresaId, status, publicarPortais])
 }

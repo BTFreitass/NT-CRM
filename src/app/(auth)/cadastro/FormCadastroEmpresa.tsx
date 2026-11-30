@@ -24,6 +24,7 @@ export function FormCadastroEmpresa() {
   const [email, setEmail] = useState("");
   const [telefone, setTelefone] = useState("");
   const [senha, setSenha] = useState("");
+  const [aceiteTermos, setAceiteTermos] = useState(false);
 
   function enviar(e: React.FormEvent) {
     e.preventDefault();
@@ -37,6 +38,7 @@ export function FormCadastroEmpresa() {
         email,
         telefone,
         senha,
+        aceiteTermos,
       });
       if (!r.ok) {
         setErro(r.erro);
@@ -118,7 +120,27 @@ export function FormCadastroEmpresa() {
               <Input id="cad-senha" type="password" minLength={8} value={senha} onChange={(e) => setSenha(e.target.value)} required />
             </div>
           </div>
-          <Button type="submit" disabled={pendente} className="mt-1">
+          <label className="flex items-start gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={aceiteTermos}
+              onChange={(e) => setAceiteTermos(e.target.checked)}
+              className="mt-0.5"
+              required
+            />
+            <span>
+              Li e aceito os{" "}
+              <Link href="/termos" target="_blank" className="text-primary hover:underline">
+                Termos de Uso
+              </Link>{" "}
+              e a{" "}
+              <Link href="/privacidade" target="_blank" className="text-primary hover:underline">
+                Política de Privacidade (LGPD)
+              </Link>
+              .
+            </span>
+          </label>
+          <Button type="submit" disabled={pendente || !aceiteTermos} className="mt-1">
             {pendente && <Loader2 className="animate-spin" />} Criar empresa e entrar
           </Button>
           <p className="text-center text-xs text-muted-foreground">

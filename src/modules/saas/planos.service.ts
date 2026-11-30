@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ErroNegocio } from "@/lib/result";
 import type { Contexto } from "@/lib/scope";
 import { registrarHistorico } from "@/modules/historico/historico.service";
+import { criarCobrancaAsaas } from "./asaas";
 import { deveBloquearPorInadimplencia, obterDefinicaoPlano } from "./planos.regras";
 
 export async function resumoAssinatura(ctx: Contexto) {
@@ -44,8 +45,23 @@ export async function alterarPlanoEmpresa(ctx: Contexto, codigoPlano: string) {
   const competencia = `${String(agora.getMonth() + 1).padStart(2, "0")}/${agora.getFullYear()}`;
   const vencimento = new Date(agora.getTime() + 5 * 86_400_000);
 
+  const empresaAtual = await prisma.empresa.findUniqueOrThrow({ where: { id: ctx.empresaId } });
+  const gestor = await prisma.usuario.findUnique({ where: { id: ctx.usuarioId }, select: { email: true } });
+
+  const cobranca =
+    plano.valorMensal > 0
+      ? await criarCobrancaAsaas({
+          empresaNome: empresaAtual.nome,
+          emailGestor: gestor?.email ?? "financeiro@ntcrm.com.br",
+          asaasCustomerIdAtual: empresaAtual.asaasCustomerId,
+          descricao: `NT CRM · Plano ${plano.nome} (${competencia})`,
+          valor: plano.valorMensal,
+          vencimento,
+          referenciaExterna: `fat-${randomBytes(4).toString("hex")}`,
+        })
+      : null;
+
   await prisma.$transaction(async (tx) => {
-    const atual = await tx.empresa.findUniqueOrThrow({ where: { id: ctx.empresaId } });
     await tx.empresa.update({
       where: { id: ctx.empresaId },
       data: {
@@ -55,11 +71,12 @@ export async function alterarPlanoEmpresa(ctx: Contexto, codigoPlano: string) {
         limiteLeads: plano.limiteLeads,
         limiteEmpreendimentos: plano.limiteEmpreendimentos,
         valorMensal: plano.valorMensal,
+        asaasCustomerId: cobranca?.asaasCustomerId ?? empresaAtual.asaasCustomerId,
         bloqueadaMotivo: null,
       },
     });
 
-    if (plano.valorMensal > 0) {
+    if (cobranca && plano.valorMensal > 0) {
       await tx.faturaSaaS.create({
         data: {
           empresaId: ctx.empresaId,
@@ -68,12 +85,13 @@ export async function alterarPlanoEmpresa(ctx: Contexto, codigoPlano: string) {
           valor: plano.valorMensal,
           vencimento,
           status: "ABERTA",
-          linkPagamento: `https://cobranca.simulada.ntcrm/fat-${randomBytes(4).toString("hex")}`,
+          asaasPaymentId: cobranca.asaasPaymentId ?? null,
+          linkPagamento: cobranca.linkPagamento,
         },
       });
     }
 
-    await registrarHistorico(tx, ctx, "Empresa", ctx.empresaId, "plano", atual.plano, plano.codigo);
+    await registrarHistorico(tx, ctx, "Empresa", ctx.empresaId, "plano", empresaAtual.plano, plano.codigo);
   });
 }
 

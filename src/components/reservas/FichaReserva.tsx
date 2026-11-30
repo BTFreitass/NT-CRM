@@ -46,7 +46,16 @@ export async function FichaReserva({ perfil, id }: { perfil: Perfil; id: string 
         <Link href={`${base}/reservas`} className="text-sm text-muted-foreground hover:underline">
           ← Reservas
         </Link>
-        <BotaoImprimir />
+        <div className="flex items-center gap-2">
+          <Link
+            href={`/proposta/${r.id}`}
+            target="_blank"
+            className="inline-flex h-8 items-center rounded-md border bg-background px-3 text-xs font-medium hover:bg-accent"
+          >
+            Proposta comercial (PDF)
+          </Link>
+          <BotaoImprimir />
+        </div>
       </div>
 
       {r.ativa && !r.aprovada && (
