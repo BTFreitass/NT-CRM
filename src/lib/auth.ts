@@ -1,0 +1,86 @@
+import "server-only";
+import NextAuth from "next-auth";
+import Credentials from "next-auth/providers/credentials";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import { z } from "zod";
+import { authConfig } from "@/auth.config";
+import type { Perfil } from "@/generated/prisma/enums";
+import { verificarCredenciais } from "@/modules/auth/auth.service";
+import { PAINEIS } from "@/lib/paineis";
+import type { Contexto } from "@/lib/scope";
+
+const credenciaisSchema = z.object({ email: z.string().email(), senha: z.string().min(1) });
+
+const nextAuth = NextAuth({
+  ...authConfig,
+  providers: [
+    Credentials({
+      credentials: { email: {}, senha: {} },
+      async authorize(raw) {
+        const parsed = credenciaisSchema.safeParse(raw);
+        if (!parsed.success) return null;
+        const u = await verificarCredenciais(parsed.data.email, parsed.data.senha);
+        if (!u) return null;
+        return {
+          id: u.id,
+          name: u.nome,
+          email: u.email,
+          empresaId: u.empresaId,
+          perfis: u.perfis,
+          imobiliariaId: u.imobiliariaId,
+          correspondenteId: u.correspondenteId,
+        };
+      },
+    }),
+  ],
+});
+
+export const { handlers, signIn, signOut, unstable_update } = nextAuth;
+
+/**
+ * Sessão atual. Marca a renderização como dinâmica antes de tocar no Auth.js
+ * (exigência do Cache Components do Next 16).
+ */
+export async function auth() {
+  await connection();
+  return nextAuth.auth();
+}
+
+/**
+ * Garante sessão com o perfil exigido e devolve o Contexto para os services.
+ * Sem sessão → /login. Sem o perfil → /escolher-painel.
+ */
+export async function exigirContexto(perfil: Perfil): Promise<Contexto & { nome: string; email: string }> {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/login");
+  const u = session.user;
+  if (!u.perfis.includes(perfil)) redirect("/escolher-painel");
+  return {
+    usuarioId: u.id,
+    empresaId: u.empresaId,
+    perfil,
+    imobiliariaId: u.imobiliariaId,
+    correspondenteId: u.correspondenteId,
+    nome: u.name,
+    email: u.email,
+  };
+}
+
+/** Contexto do perfil ativo (para server actions compartilhadas entre painéis). */
+export async function contextoAtual(): Promise<Contexto | null> {
+  const session = await auth();
+  const u = session?.user;
+  if (!u?.id || !u.perfilAtivo) return null;
+  return {
+    usuarioId: u.id,
+    empresaId: u.empresaId,
+    perfil: u.perfilAtivo,
+    imobiliariaId: u.imobiliariaId,
+    correspondenteId: u.correspondenteId,
+  };
+}
+
+export function rotaDoPerfil(perfil: Perfil) {
+  return PAINEIS[perfil].rota;
+}

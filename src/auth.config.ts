@@ -1,0 +1,39 @@
+import type { NextAuthConfig } from "next-auth";
+import type { Perfil } from "@/generated/prisma/enums";
+
+/**
+ * Configuração do Auth.js sem dependências de banco (usada também pelo proxy).
+ * A sessão é JWT e carrega empresa, perfis e o perfil ativo.
+ */
+export const authConfig = {
+  pages: { signIn: "/login" },
+  session: { strategy: "jwt", maxAge: 60 * 60 * 12 },
+  trustHost: true,
+  providers: [],
+  callbacks: {
+    jwt({ token, user, trigger, session }) {
+      if (user) {
+        token.usuarioId = user.id!;
+        token.empresaId = user.empresaId;
+        token.perfis = user.perfis;
+        token.imobiliariaId = user.imobiliariaId;
+        token.correspondenteId = user.correspondenteId;
+        token.perfilAtivo = user.perfis.length === 1 ? user.perfis[0] : null;
+      }
+      if (trigger === "update" && session?.perfilAtivo) {
+        const pedido = session.perfilAtivo as Perfil;
+        if ((token.perfis ?? []).includes(pedido)) token.perfilAtivo = pedido;
+      }
+      return token;
+    },
+    session({ session, token }) {
+      session.user.id = token.usuarioId;
+      session.user.empresaId = token.empresaId;
+      session.user.perfis = token.perfis;
+      session.user.perfilAtivo = token.perfilAtivo;
+      session.user.imobiliariaId = token.imobiliariaId;
+      session.user.correspondenteId = token.correspondenteId;
+      return session;
+    },
+  },
+} satisfies NextAuthConfig;

@@ -1,0 +1,101 @@
+/** Formatação e validação pt-BR (BRL, datas, CPF/CNPJ, telefone). Funções puras. */
+
+export const FUSO = "America/Sao_Paulo";
+
+const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+export function formatarMoeda(valor: number | string | { toString(): string } | null | undefined) {
+  if (valor === null || valor === undefined || valor === "") return "—";
+  const n = typeof valor === "number" ? valor : Number(valor.toString());
+  return Number.isFinite(n) ? brl.format(n) : "—";
+}
+
+export function formatarData(d: Date | string | null | undefined) {
+  if (!d) return "—";
+  return new Intl.DateTimeFormat("pt-BR", { timeZone: FUSO, dateStyle: "short" }).format(new Date(d));
+}
+
+export function formatarDataHora(d: Date | string | null | undefined) {
+  if (!d) return "—";
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: FUSO,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(d));
+}
+
+export function formatarHora(d: Date | string) {
+  return new Intl.DateTimeFormat("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" }).format(
+    new Date(d),
+  );
+}
+
+/** Dias inteiros entre a data e agora. */
+export function diasDesde(d: Date | string, agora: Date = new Date()) {
+  const ms = agora.getTime() - new Date(d).getTime();
+  return Math.max(0, Math.floor(ms / 86_400_000));
+}
+
+export function apenasDigitos(v: string | null | undefined) {
+  return (v ?? "").replace(/\D/g, "");
+}
+
+export function validarCpf(cpf: string) {
+  const d = apenasDigitos(cpf);
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+  const calc = (len: number) => {
+    let soma = 0;
+    for (let i = 0; i < len; i++) soma += Number(d[i]) * (len + 1 - i);
+    const r = (soma * 10) % 11;
+    return r === 10 ? 0 : r;
+  };
+  return calc(9) === Number(d[9]) && calc(10) === Number(d[10]);
+}
+
+export function validarCnpj(cnpj: string) {
+  const d = apenasDigitos(cnpj);
+  if (d.length !== 14 || /^(\d)\1{13}$/.test(d)) return false;
+  const calc = (len: number) => {
+    const pesos = len === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const soma = pesos.reduce((s, p, i) => s + Number(d[i]) * p, 0);
+    const r = soma % 11;
+    return r < 2 ? 0 : 11 - r;
+  };
+  return calc(12) === Number(d[12]) && calc(13) === Number(d[13]);
+}
+
+export function formatarCpf(cpf: string | null | undefined) {
+  const d = apenasDigitos(cpf);
+  if (d.length !== 11) return cpf ?? "—";
+  return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
+}
+
+/** LGPD: mostra só os 3 primeiros e os 2 últimos dígitos. */
+export function mascararCpf(cpf: string | null | undefined) {
+  const d = apenasDigitos(cpf);
+  if (d.length !== 11) return "—";
+  return `${d.slice(0, 3)}.***.***-${d.slice(9)}`;
+}
+
+export function formatarTelefone(tel: string | null | undefined) {
+  const d = apenasDigitos(tel);
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return tel ?? "—";
+}
+
+/** Link wa.me com DDI 55 quando o número for nacional. */
+export function linkWhatsApp(tel: string | null | undefined, texto?: string) {
+  let d = apenasDigitos(tel);
+  if (!d) return null;
+  if (d.length <= 11) d = `55${d}`;
+  return `https://wa.me/${d}${texto ? `?text=${encodeURIComponent(texto)}` : ""}`;
+}
+
+export function iniciais(nome: string) {
+  const partes = nome.trim().split(/\s+/);
+  return ((partes[0]?.[0] ?? "") + (partes.length > 1 ? partes[partes.length - 1][0] : "")).toUpperCase();
+}
