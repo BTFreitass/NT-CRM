@@ -85,7 +85,7 @@ export function GerenciadorWebhooks({
               <Clock className="size-4" /> Vencimento automático (leads e reservas)
             </CardTitle>
             <CardDescription>
-              Roda automaticamente a cada hora na Vercel (`/api/cron/vencimentos`), expirando reservas fora do prazo e redistribuindo leads vencidos pela roleta.
+              Roda automaticamente todo dia na Vercel (`/api/cron/vencimentos`), expirando reservas fora do prazo e redistribuindo leads vencidos pela roleta.
             </CardDescription>
           </div>
           <Button variant="outline" disabled={pendente} onClick={rodarVencimentos}>
