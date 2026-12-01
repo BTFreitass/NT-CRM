@@ -7,9 +7,11 @@ import { PAINEIS } from "@/lib/paineis";
 import { fichaLead } from "@/modules/leads/leads.service";
 import { podeTransferirLead } from "@/modules/leads/leads.policy";
 import { listarTemplatesAtivos } from "@/modules/comercial/comercial.service";
+import { sugerirImoveisParaLead } from "@/modules/match/match.service";
 import { CabecalhoLead } from "./CabecalhoLead";
 import { AbasLead } from "./AbasLead";
 import { WhatsAppTemplates } from "./WhatsAppTemplates";
+import { MatchImoveis } from "./MatchImoveis";
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
@@ -21,6 +23,12 @@ export async function FichaLead({ perfil, id, aba }: { perfil: Perfil; id: strin
   const base = PAINEIS[perfil].rota;
   const p = lead.pessoa;
   const agora = agoraMs();
+  const match = await sugerirImoveisParaLead(ctx, {
+    empreendimentoId: lead.empreendimentoId,
+    rendaFamiliar: p.rendaFamiliar ? Number(p.rendaFamiliar) : null,
+    cidade: p.cidade,
+    bairro: p.bairro,
+  });
 
   return (
     <div className="grid gap-4">
@@ -63,6 +71,13 @@ export async function FichaLead({ perfil, id, aba }: { perfil: Perfil; id: strin
           corretor: lead.corretor?.nome ?? ctx.nome,
         }}
         templates={templates}
+      />
+      <MatchImoveis
+        nomeLead={p.nome}
+        telefone={p.telefone}
+        rendaFamiliar={match.rendaFamiliar}
+        valorMaximoSugerido={match.valorMaximoSugerido}
+        sugestoes={match.sugestoes}
       />
       <AbasLead
         perfil={perfil}

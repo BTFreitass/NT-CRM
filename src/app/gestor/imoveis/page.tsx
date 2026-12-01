@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { ExternalLink } from "lucide-react";
 import { exigirContexto } from "@/lib/auth";
 import { listarImoveisAvulsos } from "@/modules/imoveis/imoveis.service";
 import { PainelImoveisAvulsos } from "@/components/imoveis/PainelImoveisAvulsos";
+import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "Imóveis avulsos e revenda" };
 
@@ -10,9 +13,21 @@ export default async function ImoveisGestorPage() {
   const { slug, imoveis } = await listarImoveisAvulsos(ctx);
   return (
     <div className="grid gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Imóveis avulsos e revenda</h1>
-        <p className="text-sm text-muted-foreground">Carteira de imóveis de terceiros (venda e locação) integrada por XML aos portais.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">Imóveis avulsos e revenda</h1>
+          <p className="text-sm text-muted-foreground">
+            Carteira de imóveis de terceiros (venda e locação) integrada por XML aos portais e à sua Vitrine Pública.
+          </p>
+        </div>
+        {slug && (
+          <Button asChild variant="outline" size="sm" className="gap-1.5">
+            <Link href={`/vitrine/${slug}`} target="_blank">
+              <ExternalLink className="size-4" />
+              Abrir Vitrine Pública
+            </Link>
+          </Button>
+        )}
       </div>
       <PainelImoveisAvulsos
         slug={slug}

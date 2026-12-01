@@ -959,6 +959,16 @@ async function main() {
     });
   }
 
+  // ── Metas mensais (gamificação comercial) ──
+  const competenciaAtual = new Date().toISOString().slice(0, 7);
+  await prisma.metaComercial.createMany({
+    data: [
+      { empresaId: E, corretorId: null, competencia: competenciaAtual, metaVgv: 1800000, metaVendas: 6 },
+      ...(corretores[0] ? [{ empresaId: E, corretorId: corretores[0].id, competencia: competenciaAtual, metaVgv: 650000, metaVendas: 2 }] : []),
+      ...(corretores[1] ? [{ empresaId: E, corretorId: corretores[1].id, competencia: competenciaAtual, metaVgv: 550000, metaVendas: 2 }] : []),
+    ],
+  });
+
   // ── Notificações de exemplo ──
   for (const c of corretores) {
     await prisma.notificacao.create({

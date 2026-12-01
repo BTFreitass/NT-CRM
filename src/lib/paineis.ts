@@ -134,6 +134,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
             { titulo: "Tabelas de preço", href: `${base}/tabelas-preco` },
             { titulo: "Modelos de contrato", href: `${base}/contratos/modelos` },
             { titulo: "Plantão / PDV", href: `${base}/plantao` },
+            { titulo: "Metas e gamificação", href: `${base}/metas` },
           ],
         },
         {

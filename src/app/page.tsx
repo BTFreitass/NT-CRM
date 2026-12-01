@@ -26,13 +26,13 @@ import { Badge } from "@/components/ui/badge";
 const RECURSOS = [
   {
     icone: Building2,
-    titulo: "Lançamentos e Imóveis Avulsos",
-    texto: "Espelho de vendas em tempo real, tabelas de preço, reservas com trava única e carteira de revenda integrada por XML (ZAP, VivaReal e OLX).",
+    titulo: "Lançamentos, Revenda e Vitrine Pública",
+    texto: "Espelho de vendas em tempo real, tabelas de preço, carteira de revenda com XML (ZAP, VivaReal e OLX) e hotsite público automático (/vitrine) já integrado à roleta.",
   },
   {
     icone: Users,
-    titulo: "Roleta de Leads e Plantão PDV",
-    texto: "Recepção do estande com Corretor da Vez, check-in de plantão, webhooks para site/Meta Ads e templates de WhatsApp em 1 clique.",
+    titulo: "Roleta, Plantão PDV e Gamificação",
+    texto: "Recepção do estande com Corretor da Vez, webhooks Meta Ads, templates de WhatsApp em 1 clique e ranking de metas de VGV com pódio em tempo real.",
   },
   {
     icone: ShieldCheck,
@@ -46,8 +46,8 @@ const RECURSOS = [
   },
   {
     icone: Sparkles,
-    titulo: "Assistente de IA + Proposta PDF",
-    texto: "Qualificação inicial de leads (SDR IA), leitura automática de documentos e propostas comerciais prontas em PDF para envio no WhatsApp.",
+    titulo: "IA + Match Inteligente + Proposta PDF",
+    texto: "SDR IA, leitura automática de documentos, radar que cruza a renda do lead com os imóveis disponíveis (com parcela estimada) e propostas em PDF.",
   },
   {
     icone: FileSpreadsheet,
@@ -77,9 +77,9 @@ const PASSOS = [
 const COMPARATIVO = [
   { recurso: "Taxa de implantação / setup", ntcrm: "Grátis (R$ 0)", tradicional: "R$ 2.000 a R$ 8.000+", destaque: true },
   { recurso: "6 painéis inclusos (Gestor, Corretor, CCA, PDV, Cliente)", ntcrm: "Incluso em todos", tradicional: "Cobrado por módulo" },
-  { recurso: "Lançamentos + Imóveis Avulsos (XML Portais)", ntcrm: "Na mesma plataforma", tradicional: "2 sistemas separados" },
-  { recurso: "Assistente de IA (SDR + leitura de documentos)", ntcrm: "Incluso", tradicional: "Adicional pago à parte" },
-  { recurso: "Plano Ilimitado (usuários, leads e obras)", ntcrm: "R$ 899/mês fixo", tradicional: "R$ 1.500 a R$ 3.500+/mês", destaque: true },
+  { recurso: "Lançamentos + Revenda XML + Vitrine Pública (/vitrine)", ntcrm: "Tudo incluso", tradicional: "Site + 2 CRMs separados" },
+  { recurso: "Match Inteligente por renda + Metas & Gamificação + IA", ntcrm: "Incluso", tradicional: "Adicional pago à parte" },
+  { recurso: "Plano Ilimitado (usuários, leads e obras)", ntcrm: "R$ 599/mês fixo", tradicional: "R$ 1.500 a R$ 3.500+/mês", destaque: true },
   { recurso: "Fidelidade ou multa de cancelamento", ntcrm: "Sem fidelidade", tradicional: "Contrato de 12 meses" },
 ];
 
@@ -472,10 +472,10 @@ export default async function Home() {
             href="https://ntlabs.dev.br"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-2.5 transition-opacity hover:opacity-90"
+            aria-label="NT Labs"
+            className="flex items-center transition-opacity hover:opacity-90"
           >
             <Logo compacto />
-            <span className="font-bold tracking-tight text-white">NT Labs</span>
           </a>
 
           <p className="text-center text-xs text-zinc-400 sm:text-sm">

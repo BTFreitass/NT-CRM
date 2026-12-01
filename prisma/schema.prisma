@@ -207,6 +207,7 @@ model Empresa {
   materiais          MaterialEmpreendimento[]
   comunicados        Comunicado[]
   imoveisAvulsos     ImovelAvulso[]
+  metasComerciais    MetaComercial[]
 }
 
 // ───────────────────────── Usuários e parceiros ─────────────────────────
@@ -253,6 +254,7 @@ model Usuario {
   analisesIA       AnaliseIA[]
   comunicados      Comunicado[]
   imoveisCaptados  ImovelAvulso[]
+  metasComerciais  MetaComercial[]
 
   @@index([empresaId])
   @@index([imobiliariaId])
@@ -1309,4 +1311,21 @@ model ImovelAvulso {
 
   @@unique([empresaId, codigo])
   @@index([empresaId, status, publicarPortais])
+}
+
+
+/// Metas mensais de VGV e vendas (da empresa ou por corretor) para gamificação.
+model MetaComercial {
+  id          String   @id @default(cuid())
+  empresaId   String
+  corretorId  String?
+  competencia String
+  metaVgv     Decimal  @db.Decimal(14, 2)
+  metaVendas  Int      @default(0)
+  criadoEm    DateTime @default(now())
+
+  empresa  Empresa  @relation(fields: [empresaId], references: [id])
+  corretor Usuario? @relation(fields: [corretorId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, competencia])
 }
