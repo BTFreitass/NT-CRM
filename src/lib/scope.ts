@@ -15,12 +15,14 @@ export type Contexto = {
 /** Filtro que nunca retorna linhas (perfil sem acesso ao recurso). */
 const NENHUM = "__sem_acesso__";
 
-/** Leads visíveis: CORRETOR os seus; IMOBILIARIA os da imobiliária; GESTOR todos da empresa. */
+/** Leads visíveis: CORRETOR os seus; IMOBILIARIA os da imobiliária; COORDENADOR os da imobiliária (ou empresa se matriz); GESTOR todos. */
 export function escopoLead(ctx: Contexto): Prisma.LeadWhereInput {
   const base = { empresaId: ctx.empresaId };
   switch (ctx.perfil) {
     case "GESTOR":
       return base;
+    case "COORDENADOR":
+      return ctx.imobiliariaId ? { ...base, imobiliariaId: ctx.imobiliariaId } : base;
     case "IMOBILIARIA":
       return { ...base, imobiliariaId: ctx.imobiliariaId ?? NENHUM };
     case "CORRETOR":
@@ -30,12 +32,14 @@ export function escopoLead(ctx: Contexto): Prisma.LeadWhereInput {
   }
 }
 
-/** Tarefas visíveis: GESTOR todas; IMOBILIARIA as dos seus corretores; demais só as próprias. */
+/** Tarefas visíveis: GESTOR todas; COORDENADOR todas (ou da imobiliária); IMOBILIARIA as dos seus corretores; demais só as próprias. */
 export function escopoTarefa(ctx: Contexto): Prisma.TarefaWhereInput {
   const base = { empresaId: ctx.empresaId };
   switch (ctx.perfil) {
     case "GESTOR":
       return base;
+    case "COORDENADOR":
+      return ctx.imobiliariaId ? { ...base, responsavel: { imobiliariaId: ctx.imobiliariaId } } : base;
     case "IMOBILIARIA":
       return { ...base, responsavel: { imobiliariaId: ctx.imobiliariaId ?? NENHUM } };
     default:
@@ -44,7 +48,7 @@ export function escopoTarefa(ctx: Contexto): Prisma.TarefaWhereInput {
 }
 
 /**
- * Empreendimentos visíveis. GESTOR e PDV: todos da empresa. IMOBILIARIA e corretor
+ * Empreendimentos visíveis. GESTOR, COORDENADOR (matriz) e PDV: todos da empresa. IMOBILIARIA e corretor
  * ligado a imobiliária: só os associados à imobiliária. Corretor autônomo: todos ativos.
  * CORRESPONDENTE: os associados à sua empresa correspondente.
  */
@@ -53,6 +57,10 @@ export function escopoEmpreendimento(ctx: Contexto): Prisma.EmpreendimentoWhereI
   switch (ctx.perfil) {
     case "GESTOR":
       return base;
+    case "COORDENADOR":
+      return ctx.imobiliariaId
+        ? { ...base, ativo: true, imobiliarias: { some: { imobiliariaId: ctx.imobiliariaId } } }
+        : { ...base, ativo: true };
     case "PDV":
       return { ...base, ativo: true };
     case "IMOBILIARIA":
@@ -78,6 +86,8 @@ export function escopoUsuario(ctx: Contexto): Prisma.UsuarioWhereInput {
   switch (ctx.perfil) {
     case "GESTOR":
       return base;
+    case "COORDENADOR":
+      return ctx.imobiliariaId ? { ...base, imobiliariaId: ctx.imobiliariaId } : base;
     case "IMOBILIARIA":
       return { ...base, imobiliariaId: ctx.imobiliariaId ?? NENHUM };
     default:
@@ -85,18 +95,20 @@ export function escopoUsuario(ctx: Contexto): Prisma.UsuarioWhereInput {
   }
 }
 
-/** Pessoas: sempre restritas à empresa; fora do GESTOR, só pessoas ligadas a leads visíveis. */
+/** Pessoas: sempre restritas à empresa; fora do GESTOR/COORDENADOR matriz, só pessoas ligadas a leads visíveis. */
 export function escopoPessoa(ctx: Contexto): Prisma.PessoaWhereInput {
-  if (ctx.perfil === "GESTOR") return { empresaId: ctx.empresaId };
+  if (ctx.perfil === "GESTOR" || (ctx.perfil === "COORDENADOR" && !ctx.imobiliariaId)) return { empresaId: ctx.empresaId };
   return { empresaId: ctx.empresaId, leads: { some: escopoLead(ctx) } };
 }
 
-/** Pré-cadastros: CORRETOR os seus; IMOBILIARIA os da equipe; CORRESPONDENTE os enviados à sua empresa; GESTOR todos. */
+/** Pré-cadastros: CORRETOR os seus; IMOBILIARIA os da equipe; COORDENADOR os da equipe/empresa; CORRESPONDENTE os enviados à sua empresa; GESTOR todos. */
 export function escopoPreCadastro(ctx: Contexto): Prisma.PreCadastroWhereInput {
   const base = { empresaId: ctx.empresaId };
   switch (ctx.perfil) {
     case "GESTOR":
       return base;
+    case "COORDENADOR":
+      return ctx.imobiliariaId ? { ...base, corretor: { imobiliariaId: ctx.imobiliariaId } } : base;
     case "IMOBILIARIA":
       return { ...base, corretor: { imobiliariaId: ctx.imobiliariaId ?? NENHUM } };
     case "CORRETOR":
@@ -108,12 +120,14 @@ export function escopoPreCadastro(ctx: Contexto): Prisma.PreCadastroWhereInput {
   }
 }
 
-/** Reservas: CORRETOR as suas; IMOBILIARIA as da imobiliária; CORRESPONDENTE as ligadas a pré-cadastros dele; GESTOR todas. */
+/** Reservas: CORRETOR as suas; IMOBILIARIA as da imobiliária; COORDENADOR as da equipe/empresa; CORRESPONDENTE as ligadas a pré-cadastros dele; GESTOR todas. */
 export function escopoReserva(ctx: Contexto): Prisma.ReservaWhereInput {
   const base = { empresaId: ctx.empresaId };
   switch (ctx.perfil) {
     case "GESTOR":
       return base;
+    case "COORDENADOR":
+      return ctx.imobiliariaId ? { ...base, imobiliariaId: ctx.imobiliariaId } : base;
     case "IMOBILIARIA":
       return { ...base, imobiliariaId: ctx.imobiliariaId ?? NENHUM };
     case "CORRETOR":
@@ -125,12 +139,14 @@ export function escopoReserva(ctx: Contexto): Prisma.ReservaWhereInput {
   }
 }
 
-/** Repasses: CORRESPONDENTE os da sua empresa; CORRETOR/IMOBILIARIA os das suas reservas; GESTOR todos. */
+/** Repasses: CORRESPONDENTE os da sua empresa; CORRETOR/IMOBILIARIA os das suas reservas; COORDENADOR os da equipe/empresa; GESTOR todos. */
 export function escopoRepasse(ctx: Contexto): Prisma.RepasseWhereInput {
   const base = { empresaId: ctx.empresaId };
   switch (ctx.perfil) {
     case "GESTOR":
       return base;
+    case "COORDENADOR":
+      return ctx.imobiliariaId ? { ...base, reserva: { imobiliariaId: ctx.imobiliariaId } } : base;
     case "CORRESPONDENTE":
       return { ...base, correspondenteId: ctx.correspondenteId ?? NENHUM };
     case "IMOBILIARIA":
@@ -142,12 +158,14 @@ export function escopoRepasse(ctx: Contexto): Prisma.RepasseWhereInput {
   }
 }
 
-/** Comissões: CORRETOR só as próprias (como beneficiário); IMOBILIARIA as da imobiliária e da equipe; GESTOR todas. */
+/** Comissões: CORRETOR só as próprias (como beneficiário); IMOBILIARIA as da imobiliária e da equipe; COORDENADOR as da equipe/empresa; GESTOR todas. */
 export function escopoComissao(ctx: Contexto): Prisma.ComissaoWhereInput {
   const base = { empresaId: ctx.empresaId };
   switch (ctx.perfil) {
     case "GESTOR":
       return base;
+    case "COORDENADOR":
+      return ctx.imobiliariaId ? { ...base, imobiliariaId: ctx.imobiliariaId } : base;
     case "IMOBILIARIA":
       return { ...base, imobiliariaId: ctx.imobiliariaId ?? NENHUM };
     case "CORRETOR":

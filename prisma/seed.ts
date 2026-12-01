@@ -157,6 +157,22 @@ async function main() {
         } else if (!superExiste.superAdmin) {
           await prisma.usuario.update({ where: { id: superExiste.id }, data: { superAdmin: true } });
         }
+
+        const coordExiste = await prisma.usuario.findUnique({ where: { email: "coordenador@ntcrm.com.br" } });
+        if (!coordExiste) {
+          const hash = await bcrypt.hash(SENHA, 10);
+          await prisma.usuario.create({
+            data: {
+              empresaId: empresasExistentes[0].id,
+              nome: "Rafael Coordenador",
+              email: "coordenador@ntcrm.com.br",
+              senhaHash: hash,
+              telefone: "79999990002",
+              perfis: { create: { perfil: "COORDENADOR" } },
+            },
+          });
+          console.log("Conta coordenador@ntcrm.com.br criada (senha: %s).", SENHA);
+        }
       }
 
       console.log("Banco já tem dados: conferi padrões e conta Super-Admin.");
@@ -958,6 +974,52 @@ async function main() {
       ],
     });
   }
+
+  // ── Grupos de permissões de exemplo (Gestor, Imobiliária e Correspondente) ──
+  const coordenadorDemo = await prisma.usuario.create({
+    data: {
+      empresaId: E,
+      nome: "Rafael Coordenador",
+      email: "coordenador@ntcrm.com.br",
+      senhaHash,
+      telefone: "79999990002",
+      perfis: { create: { perfil: "COORDENADOR" } },
+    },
+  });
+
+  await prisma.grupoPermissao.create({
+    data: {
+      empresaId: E,
+      escopoPerfil: "GESTOR",
+      nome: "Coordenação Comercial",
+      descricao: "Pode ver todos os leads, transferir carteira, aprovar reservas e acompanhar metas.",
+      permissoes: ["leads.ver_todos", "leads.transferir", "reservas.aprovar", "metas.gerenciar", "relatorios.exportar"],
+      membros: { create: [{ usuarioId: coordenadorDemo.id }] },
+    },
+  });
+
+  await prisma.grupoPermissao.create({
+    data: {
+      empresaId: E,
+      escopoPerfil: "IMOBILIARIA",
+      imobiliariaId: imobiliaria.id,
+      nome: "Corretores Sênior",
+      descricao: "Acesso ampliado a imóveis avulsos, pré-cadastros e criação de reservas.",
+      permissoes: ["leads.criar", "disponibilidade.ver", "reservas.criar", "imoveis.gerenciar", "precadastro.analisar"],
+      membros: corretores[0] ? { create: [{ usuarioId: corretores[0].id }] } : undefined,
+    },
+  });
+
+  await prisma.grupoPermissao.create({
+    data: {
+      empresaId: E,
+      escopoPerfil: "CORRESPONDENTE",
+      correspondenteId: correspondente.id,
+      nome: "Analistas de Crédito Pleno",
+      descricao: "Validação de documentos, aprovação de pré-cadastros e movimentação de repasses.",
+      permissoes: ["precadastro.analisar", "precadastro.aprovar", "repasse.gerenciar", "documentos.validar"],
+    },
+  });
 
   // ── Metas mensais (gamificação comercial) ──
   const competenciaAtual = new Date().toISOString().slice(0, 7);

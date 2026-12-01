@@ -15,6 +15,7 @@ datasource db {
 
 enum Perfil {
   GESTOR
+  COORDENADOR
   IMOBILIARIA
   CORRETOR
   CORRESPONDENTE
@@ -208,6 +209,7 @@ model Empresa {
   comunicados        Comunicado[]
   imoveisAvulsos     ImovelAvulso[]
   metasComerciais    MetaComercial[]
+  gruposPermissao    GrupoPermissao[]
 }
 
 // ───────────────────────── Usuários e parceiros ─────────────────────────
@@ -255,6 +257,7 @@ model Usuario {
   comunicados      Comunicado[]
   imoveisCaptados  ImovelAvulso[]
   metasComerciais  MetaComercial[]
+  gruposPermissao  UsuarioGrupoPermissao[]
 
   @@index([empresaId])
   @@index([imobiliariaId])
@@ -300,6 +303,7 @@ model Imobiliaria {
   comissoes         Comissao[]
   regrasComissao    ComissaoRegra[]
   filasDistribuicao FilaDistribuicao[]
+  gruposPermissao   GrupoPermissao[]
 
   @@unique([empresaId, cnpj])
 }
@@ -318,6 +322,7 @@ model Correspondente {
   empreendimentos EmpreendimentoCorrespondente[]
   preCadastros    PreCadastro[]
   repasses        Repasse[]
+  gruposPermissao GrupoPermissao[]
 
   @@unique([empresaId, cnpj])
 }
@@ -1328,4 +1333,40 @@ model MetaComercial {
   corretor Usuario? @relation(fields: [corretorId], references: [id], onDelete: Cascade)
 
   @@index([empresaId, competencia])
+}
+
+/// Grupos de permissões customizados criados por Gestor, Imobiliária ou Correspondente.
+model GrupoPermissao {
+  id               String   @id @default(cuid())
+  empresaId        String
+  escopoPerfil     Perfil
+  imobiliariaId    String?
+  correspondenteId String?
+  nome             String
+  descricao        String?
+  permissoes       String[] @default([])
+  ativo            Boolean  @default(true)
+  criadoEm         DateTime @default(now())
+  atualizadoEm     DateTime @updatedAt
+
+  empresa        Empresa                 @relation(fields: [empresaId], references: [id])
+  imobiliaria    Imobiliaria?            @relation(fields: [imobiliariaId], references: [id], onDelete: Cascade)
+  correspondente Correspondente?         @relation(fields: [correspondenteId], references: [id], onDelete: Cascade)
+  membros        UsuarioGrupoPermissao[]
+
+  @@index([empresaId, escopoPerfil])
+  @@index([imobiliariaId])
+  @@index([correspondenteId])
+}
+
+model UsuarioGrupoPermissao {
+  usuarioId String
+  grupoId   String
+  criadoEm  DateTime @default(now())
+
+  usuario Usuario        @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  grupo   GrupoPermissao @relation(fields: [grupoId], references: [id], onDelete: Cascade)
+
+  @@id([usuarioId, grupoId])
+  @@index([grupoId])
 }

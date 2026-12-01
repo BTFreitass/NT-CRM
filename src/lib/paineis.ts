@@ -1,8 +1,16 @@
 import type { Perfil } from "@/generated/prisma/enums";
 
-export const TODOS_OS_PERFIS: Perfil[] = ["GESTOR", "IMOBILIARIA", "CORRETOR", "CORRESPONDENTE", "PDV", "CLIENTE"];
+export const TODOS_OS_PERFIS: Perfil[] = [
+  "GESTOR",
+  "COORDENADOR",
+  "IMOBILIARIA",
+  "CORRETOR",
+  "CORRESPONDENTE",
+  "PDV",
+  "CLIENTE",
+];
 
-/** Perfis que o usuário pode abrir. GESTOR (administrador) acessa todos os 6 painéis. */
+/** Perfis que o usuário pode abrir. GESTOR (administrador) acessa todos os 7 painéis. */
 export function perfisAcessiveis(perfis: Perfil[]): Perfil[] {
   return perfis.includes("GESTOR") ? TODOS_OS_PERFIS : perfis;
 }
@@ -10,6 +18,7 @@ export function perfisAcessiveis(perfis: Perfil[]): Perfil[] {
 /** Rota base e nome de cada painel. */
 export const PAINEIS: Record<Perfil, { rota: string; nome: string; descricao: string }> = {
   GESTOR: { rota: "/gestor", nome: "Gestor", descricao: "Administração, cadastros e relatórios" },
+  COORDENADOR: { rota: "/coordenador", nome: "Coordenador", descricao: "Coordenação de vendas, equipe e metas" },
   IMOBILIARIA: { rota: "/imobiliaria", nome: "Imobiliária", descricao: "Leads e resultados da sua equipe" },
   CORRETOR: { rota: "/corretor", nome: "Corretor", descricao: "Seus leads, agenda e disponibilidade" },
   CORRESPONDENTE: { rota: "/correspondente", nome: "Correspondente", descricao: "Análise de crédito e repasse" },
@@ -45,7 +54,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
     itens: [
       { titulo: "Espelho de vendas", href: `${base}/disponibilidade` },
       { titulo: "Tabelas de preço", href: `${base}/tabelas-preco` },
-      ...(perfil === "GESTOR" || perfil === "IMOBILIARIA" || perfil === "CORRETOR"
+      ...(perfil === "GESTOR" || perfil === "COORDENADOR" || perfil === "IMOBILIARIA" || perfil === "CORRETOR"
         ? [
             { titulo: "Imóveis avulsos", href: `${base}/imoveis` },
             { titulo: "Materiais e avisos", href: `${base}/materiais` },
@@ -88,6 +97,24 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
         },
         agenda,
       ];
+    case "COORDENADOR":
+      return [
+        { titulo: "Início", href: base },
+        leads,
+        preCadastros,
+        disponibilidade,
+        reservas,
+        { titulo: "Equipe", href: `${base}/equipe` },
+        { titulo: "Metas", href: `${base}/metas` },
+        {
+          titulo: "Financeiro",
+          itens: [
+            { titulo: "Comissões", href: `${base}/comissoes` },
+            { titulo: "Repasses", href: `${base}/repasses` },
+          ],
+        },
+        agenda,
+      ];
     case "IMOBILIARIA":
       return [
         { titulo: "Início", href: base },
@@ -96,6 +123,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
         disponibilidade,
         reservas,
         { titulo: "Equipe", href: `${base}/equipe` },
+        { titulo: "Grupos e permissões", href: `${base}/grupos` },
         {
           titulo: "Financeiro",
           itens: [
@@ -156,6 +184,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
           titulo: "Configurações",
           itens: [
             { titulo: "Workflow", href: `${base}/configuracoes/workflow` },
+            { titulo: "Grupos e permissões", href: `${base}/configuracoes/grupos` },
             { titulo: "Filas e roleta", href: `${base}/configuracoes/distribuicao` },
             { titulo: "Webhooks e vencimentos", href: `${base}/configuracoes/webhooks` },
             { titulo: "Integrações", href: `${base}/configuracoes/integracoes` },
@@ -175,6 +204,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
           ],
         },
         disponibilidade,
+        { titulo: "Grupos e permissões", href: `${base}/grupos` },
         { titulo: "Simulador", href: `${base}/simulador` },
       ];
     case "PDV":

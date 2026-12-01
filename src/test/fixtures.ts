@@ -72,6 +72,7 @@ export async function limparCenario(c: Cenario) {
   const ids = [c.empresas.empA.id, c.empresas.empB.id];
   const where = { empresaId: { in: ids } };
   await prisma.metaComercial.deleteMany({ where });
+  await prisma.grupoPermissao.deleteMany({ where });
   await prisma.imovelAvulso.deleteMany({ where });
   await prisma.comunicado.deleteMany({ where });
   await prisma.materialEmpreendimento.deleteMany({ where });

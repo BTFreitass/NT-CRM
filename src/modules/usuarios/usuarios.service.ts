@@ -6,7 +6,8 @@ import { escopoUsuario, type Contexto } from "@/lib/scope";
 import { registrarDiferencas, registrarHistorico } from "@/modules/historico/historico.service";
 import { trocarSenhaSchema, usuarioSchema } from "./usuarios.schema";
 
-export const podeGerenciarUsuarios = (ctx: Contexto) => ctx.perfil === "GESTOR" || ctx.perfil === "IMOBILIARIA";
+export const podeGerenciarUsuarios = (ctx: Contexto) =>
+  ctx.perfil === "GESTOR" || ctx.perfil === "COORDENADOR" || ctx.perfil === "IMOBILIARIA";
 
 export async function listarUsuarios(ctx: Contexto) {
   if (!podeGerenciarUsuarios(ctx)) throw new ErroNegocio("Sem permissão.");

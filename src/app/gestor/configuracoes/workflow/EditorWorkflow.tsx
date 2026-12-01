@@ -31,8 +31,8 @@ type Situacao = {
   perfisPermitidos: Perfil[];
   emUso: number;
 };
-type Perfil = "GESTOR" | "IMOBILIARIA" | "CORRETOR" | "CORRESPONDENTE" | "PDV" | "CLIENTE";
-const PERFIS_MOVER: Perfil[] = ["GESTOR", "IMOBILIARIA", "CORRETOR", "CORRESPONDENTE"];
+type Perfil = "GESTOR" | "COORDENADOR" | "IMOBILIARIA" | "CORRETOR" | "CORRESPONDENTE" | "PDV" | "CLIENTE";
+const PERFIS_MOVER: Perfil[] = ["GESTOR", "COORDENADOR", "IMOBILIARIA", "CORRETOR", "CORRESPONDENTE"];
 
 type Form = Omit<Situacao, "id" | "emUso"> & { id: string | null };
 const NOVO: Form = { id: null, nome: "", cor: "#3b82f6", prazoHoras: null, finaliza: false, cancela: false, camposObrigatorios: [], documentosObrigatorios: [], perfisPermitidos: [] };

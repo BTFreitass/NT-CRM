@@ -31,7 +31,7 @@ export type UsuarioLinha = {
   leads: number;
 };
 
-const PERFIS: Perfil[] = ["GESTOR", "IMOBILIARIA", "CORRETOR", "CORRESPONDENTE", "PDV"];
+const PERFIS: Perfil[] = ["GESTOR", "COORDENADOR", "IMOBILIARIA", "CORRETOR", "CORRESPONDENTE", "PDV"];
 const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm shadow-xs";
 type Form = Omit<UsuarioLinha, "imobiliaria" | "leads"> & { senha: string };
 
@@ -41,7 +41,7 @@ export function GerenciarUsuarios({
   imobiliarias,
   correspondentes,
 }: {
-  perfilAtual: "GESTOR" | "IMOBILIARIA";
+  perfilAtual: "GESTOR" | "COORDENADOR" | "IMOBILIARIA";
   usuarios: UsuarioLinha[];
   imobiliarias: { id: string; nomeFantasia: string }[];
   correspondentes: { id: string; razaoSocial: string }[];
@@ -49,7 +49,7 @@ export function GerenciarUsuarios({
   const router = useRouter();
   const [f, setF] = useState<Form | null>(null);
   const [pendente, startTransition] = useTransition();
-  const soCorretor = perfilAtual === "IMOBILIARIA";
+  const soCorretor = perfilAtual === "IMOBILIARIA" || perfilAtual === "COORDENADOR";
 
   const novo = (): Form => ({
     id: "",

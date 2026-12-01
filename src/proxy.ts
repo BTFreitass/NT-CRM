@@ -28,5 +28,13 @@ export default auth((req) => {
 });
 
 export const config = {
-  matcher: ["/gestor/:path*", "/imobiliaria/:path*", "/corretor/:path*", "/correspondente/:path*", "/pdv/:path*", "/cliente/:path*"],
+  matcher: [
+    "/gestor/:path*",
+    "/coordenador/:path*",
+    "/imobiliaria/:path*",
+    "/corretor/:path*",
+    "/correspondente/:path*",
+    "/pdv/:path*",
+    "/cliente/:path*",
+  ],
 };

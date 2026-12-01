@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 interface PainelMetasProps {
+  perfil?: "GESTOR" | "COORDENADOR";
   competencia: string;
   empresa: {
     vgvRealizado: number;
@@ -26,8 +27,9 @@ interface PainelMetasProps {
   ranking: RankingCorretorMeta[];
 }
 
-export function PainelMetas({ competencia, empresa, corretores, ranking }: PainelMetasProps) {
+export function PainelMetas({ perfil = "GESTOR", competencia, empresa, corretores, ranking }: PainelMetasProps) {
   const router = useRouter();
+  const rotaBase = perfil === "COORDENADOR" ? "/coordenador/metas" : "/gestor/metas";
   const [alvo, setAlvo] = useState("__EMPRESA__");
   const [metaVgv, setMetaVgv] = useState(empresa.metaVgv > 0 ? String(empresa.metaVgv) : "1500000");
   const [metaVendas, setMetaVendas] = useState(empresa.metaVendas > 0 ? String(empresa.metaVendas) : "5");
@@ -51,7 +53,7 @@ export function PainelMetas({ competencia, empresa, corretores, ranking }: Paine
     setMensagem(null);
     const fd = new FormData(e.currentTarget);
     startTransition(async () => {
-      const res = await salvarMetaAction(fd);
+      const res = await salvarMetaAction(fd, perfil);
       if (res.ok) {
         setMensagem({ tipo: "ok", texto: "Meta salva e ranking atualizado!" });
         router.refresh();
@@ -85,7 +87,7 @@ export function PainelMetas({ competencia, empresa, corretores, ranking }: Paine
             type="month"
             value={competencia}
             onChange={(e) => {
-              if (e.target.value) router.push(`/gestor/metas?mes=${e.target.value}`);
+              if (e.target.value) router.push(`${rotaBase}?mes=${e.target.value}`);
             }}
             className="w-40"
           />
