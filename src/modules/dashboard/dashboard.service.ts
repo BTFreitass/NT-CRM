@@ -64,3 +64,52 @@ export async function rankingCorretores(ctx: Contexto) {
 export async function cardsEmpreendimentos(ctx: Contexto) {
   return listarEmpreendimentos(ctx);
 }
+
+/** Leads ativos sem interação há mais de `horas` (padrão 48h) — radar anti-perda de vendas. */
+export async function leadsEsfriando(ctx: Contexto, horas = 48, limite = 6) {
+  const corte = new Date(Date.now() - horas * 3_600_000);
+  const candidatos = await prisma.lead.findMany({
+    where: {
+      AND: [
+        escopoLead(ctx),
+        { situacao: { finaliza: false, cancela: false } },
+        { criadoEm: { lte: corte } },
+      ],
+    },
+    select: {
+      id: true,
+      criadoEm: true,
+      pessoa: { select: { nome: true, telefone: true } },
+      empreendimento: { select: { nome: true } },
+      corretor: { select: { nome: true } },
+      situacao: { select: { nome: true, cor: true } },
+      interacoes: {
+        select: { criadoEm: true },
+        orderBy: { criadoEm: "desc" },
+        take: 1,
+      },
+    },
+    orderBy: { atualizadoEm: "asc" },
+    take: 40,
+  });
+
+  const agora = Date.now();
+  return candidatos
+    .map((l) => {
+      const ultimaAtividade = l.interacoes[0]?.criadoEm ?? l.criadoEm;
+      const horasSemContato = Math.floor((agora - ultimaAtividade.getTime()) / 3_600_000);
+      return {
+        id: l.id,
+        nome: l.pessoa.nome,
+        telefone: l.pessoa.telefone,
+        empreendimento: l.empreendimento?.nome ?? null,
+        corretor: l.corretor?.nome ?? null,
+        situacao: l.situacao,
+        horasSemContato,
+        diasSemContato: Math.floor(horasSemContato / 24),
+      };
+    })
+    .filter((l) => l.horasSemContato >= horas)
+    .sort((a, b) => b.horasSemContato - a.horasSemContato)
+    .slice(0, limite);
+}

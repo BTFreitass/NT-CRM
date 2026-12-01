@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { CalendarDays, Columns3, ExternalLink, LayoutGrid, Plus } from "lucide-react";
+import { CalendarDays, Columns3, ExternalLink, Flame, LayoutGrid, MessageCircle, Plus } from "lucide-react";
 import type { Perfil } from "@/generated/prisma/enums";
 import { exigirContexto } from "@/lib/auth";
 import { agoraMs } from "@/lib/datas";
 import { diasDesde, formatarTelefone } from "@/lib/format";
 import { PAINEIS } from "@/lib/paineis";
-import { cardsEmpreendimentos, contadoresLeads, rankingCorretores, tarefasDoPainel, ultimosLeads } from "@/modules/dashboard/dashboard.service";
+import { cardsEmpreendimentos, contadoresLeads, leadsEsfriando, rankingCorretores, tarefasDoPainel, ultimosLeads } from "@/modules/dashboard/dashboard.service";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,13 +28,14 @@ export async function InicioPainel({ perfil }: { perfil: Perfil }) {
   const ctx = await exigirContexto(perfil);
   const base = PAINEIS[perfil].rota;
   const equipe = perfil !== "CORRETOR";
-  const [contadores, leads, tarefas, emps, ranking, reservas] = await Promise.all([
+  const [contadores, leads, tarefas, emps, ranking, reservas, esfriando] = await Promise.all([
     contadoresLeads(ctx),
     ultimosLeads(ctx, 10),
     tarefasDoPainel(ctx),
     cardsEmpreendimentos(ctx),
     equipe ? rankingCorretores(ctx) : Promise.resolve([]),
     resumoReservas(ctx),
+    leadsEsfriando(ctx, 48, 6),
   ]);
   const agora = agoraMs();
   const qs = (f: Record<string, string>) => new URLSearchParams(f).toString();
@@ -97,6 +98,62 @@ export async function InicioPainel({ perfil }: { perfil: Perfil }) {
           </Link>
         ))}
       </section>
+
+      {esfriando.length > 0 && (
+        <Card className="border-amber-500/40 bg-amber-500/[0.04]">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center justify-between text-base">
+              <span className="flex items-center gap-2 text-amber-700 dark:text-amber-400">
+                <Flame className="size-4" />
+                Radar Anti-Perda · {esfriando.length} lead(s) esfriando (+48h sem retorno)
+              </span>
+              <Link href={`${base}/leads?grupo=ativos`} className="text-xs font-medium text-primary hover:underline">
+                Ver ativos
+              </Link>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {esfriando.map((l) => {
+                const fone = l.telefone ? l.telefone.replace(/\D/g, "") : "";
+                const waUrl = fone
+                  ? `https://wa.me/${fone.startsWith("55") ? fone : `55${fone}`}?text=${encodeURIComponent(
+                      `Olá ${l.nome.split(" ")[0]}, tudo bem? Passando para saber se ainda tem interesse ${l.empreendimento ? `no ${l.empreendimento}` : "no imóvel"} — surgiram novas condições esta semana!`,
+                    )}`
+                  : null;
+                return (
+                  <div key={l.id} className="flex flex-col justify-between rounded-lg border bg-card p-3 text-xs">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <Link href={`${base}/leads/${l.id}`} className="font-semibold hover:underline">
+                          {l.nome}
+                        </Link>
+                        <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-700 dark:text-amber-400">
+                          {l.diasSemContato}d parado
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-muted-foreground">
+                        {l.empreendimento ?? l.situacao.nome}
+                        {equipe && l.corretor ? ` · ${l.corretor}` : ""}
+                      </p>
+                    </div>
+                    {waUrl && (
+                      <a
+                        href={waUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 py-1 font-medium text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400"
+                      >
+                        <MessageCircle className="size-3.5" /> Reaquecer no WhatsApp
+                      </a>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="grid content-start gap-6 lg:col-span-2">

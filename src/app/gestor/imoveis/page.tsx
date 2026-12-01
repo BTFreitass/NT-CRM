@@ -21,12 +21,20 @@ export default async function ImoveisGestorPage() {
           </p>
         </div>
         {slug && (
-          <Button asChild variant="outline" size="sm" className="gap-1.5">
-            <Link href={`/vitrine/${slug}`} target="_blank">
-              <ExternalLink className="size-4" />
-              Abrir Vitrine Pública
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" size="sm" className="gap-1.5">
+              <Link href={`/anuncie/${slug}`} target="_blank">
+                <ExternalLink className="size-4" />
+                Link Anuncie seu Imóvel
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="sm" className="gap-1.5">
+              <Link href={`/vitrine/${slug}`} target="_blank">
+                <ExternalLink className="size-4" />
+                Abrir Vitrine Pública
+              </Link>
+            </Button>
+          </div>
         )}
       </div>
       <PainelImoveisAvulsos

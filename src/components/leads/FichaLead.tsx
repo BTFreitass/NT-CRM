@@ -4,6 +4,7 @@ import type { Perfil } from "@/generated/prisma/enums";
 import { exigirContexto } from "@/lib/auth";
 import { agoraMs, diaSP } from "@/lib/datas";
 import { PAINEIS } from "@/lib/paineis";
+import { prisma } from "@/lib/prisma";
 import { fichaLead } from "@/modules/leads/leads.service";
 import { podeTransferirLead } from "@/modules/leads/leads.policy";
 import { listarTemplatesAtivos } from "@/modules/comercial/comercial.service";
@@ -17,7 +18,11 @@ const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
 export async function FichaLead({ perfil, id, aba }: { perfil: Perfil; id: string; aba?: string }) {
   const ctx = await exigirContexto(perfil);
-  const [f, templates] = await Promise.all([fichaLead(ctx, id), listarTemplatesAtivos(ctx.empresaId)]);
+  const [f, templates, empresa] = await Promise.all([
+    fichaLead(ctx, id),
+    listarTemplatesAtivos(ctx.empresaId),
+    prisma.empresa.findUnique({ where: { id: ctx.empresaId }, select: { slug: true } }),
+  ]);
   if (!f) notFound();
   const { lead, opcoes } = f;
   const base = PAINEIS[perfil].rota;
@@ -73,6 +78,7 @@ export async function FichaLead({ perfil, id, aba }: { perfil: Perfil; id: strin
         templates={templates}
       />
       <MatchImoveis
+        empresaSlug={empresa?.slug ?? null}
         nomeLead={p.nome}
         telefone={p.telefone}
         rendaFamiliar={match.rendaFamiliar}

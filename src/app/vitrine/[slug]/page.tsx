@@ -31,9 +31,17 @@ export default async function VitrinePublicaPage({ params }: { params: Promise<{
               <p className="text-[11px] text-zinc-400">Vitrine oficial de imóveis</p>
             </div>
           </div>
-          <a href="#contato" className="rounded-md bg-primary px-3.5 py-1.5 text-xs font-medium text-white hover:bg-primary/90">
-            Falar com corretor
-          </a>
+          <div className="flex items-center gap-2">
+            <a
+              href={`/anuncie/${dados.empresa.slug}`}
+              className="rounded-md border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/15"
+            >
+              Anuncie seu imóvel
+            </a>
+            <a href="#contato" className="rounded-md bg-primary px-3.5 py-1.5 text-xs font-medium text-white hover:bg-primary/90">
+              Falar com corretor
+            </a>
+          </div>
         </div>
       </header>
 
