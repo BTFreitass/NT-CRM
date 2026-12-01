@@ -4,7 +4,7 @@ import { useTransition } from "react";
 import { toast } from "sonner";
 import { Check, CreditCard, ShieldAlert } from "lucide-react";
 import type { StatusAssinatura, StatusFatura } from "@/generated/prisma/enums";
-import { PLANOS_SAAS, percentualUso } from "@/modules/saas/planos.regras";
+import { PLANOS_SAAS, ehIlimitado, percentualUso } from "@/modules/saas/planos.regras";
 import { formatarData, formatarMoeda } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -115,7 +115,7 @@ export function GerenciadorPlano({
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">{m.label}</span>
                   <span className="font-semibold">
-                    {m.atual} / {m.limite}
+                    {m.atual} / {ehIlimitado(m.limite) ? "Ilimitado" : m.limite}
                   </span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-muted">

@@ -11,7 +11,7 @@ import { obterDefinicaoPlano } from "./planos.regras";
 export const onboardingSchema = z.object({
   nomeEmpresa: z.string().trim().min(2, "Informe o nome da empresa."),
   tipoEmpresa: z.enum(["IMOBILIARIA", "INCORPORADORA", "CORRESPONDENTE"]).default("IMOBILIARIA"),
-  plano: z.enum(["teste", "starter", "profissional", "enterprise"]).default("teste"),
+  plano: z.enum(["teste", "starter", "profissional", "ilimitado"]).default("teste"),
   nomeGestor: z.string().trim().min(2, "Informe seu nome completo."),
   email: z.string().trim().email("Informe um e-mail válido."),
   telefone: z.string().trim().optional(),

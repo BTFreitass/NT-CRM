@@ -1,5 +1,7 @@
+export const LIMITE_ILIMITADO = 999_999;
+
 export type DefinicaoPlano = {
-  codigo: "teste" | "starter" | "profissional" | "enterprise";
+  codigo: "teste" | "starter" | "profissional" | "ilimitado";
   nome: string;
   descricao: string;
   valorMensal: number;
@@ -8,6 +10,10 @@ export type DefinicaoPlano = {
   limiteEmpreendimentos: number;
   destaques: string[];
 };
+
+export function ehIlimitado(limite: number): boolean {
+  return limite >= LIMITE_ILIMITADO;
+}
 
 export const PLANOS_SAAS: DefinicaoPlano[] = [
   {
@@ -41,22 +47,29 @@ export const PLANOS_SAAS: DefinicaoPlano[] = [
     destaques: ["Até 50 usuários", "Até 15.000 leads", "Até 40 empreendimentos", "Portal do Cliente + Assistência + IA"],
   },
   {
-    codigo: "enterprise",
-    nome: "Enterprise",
-    descricao: "Incorporadoras e redes com alto volume.",
-    valorMensal: 1_290,
-    limiteUsuarios: 250,
-    limiteLeads: 100_000,
-    limiteEmpreendimentos: 200,
-    destaques: ["Até 250 usuários", "Até 100.000 leads", "Até 200 empreendimentos", "Suporte prioritário + integrações dedicadas"],
+    codigo: "ilimitado",
+    nome: "Ilimitado",
+    descricao: "Tudo liberado sem cobrança por usuário ou módulo — muito abaixo do CV.",
+    valorMensal: 899,
+    limiteUsuarios: LIMITE_ILIMITADO,
+    limiteLeads: LIMITE_ILIMITADO,
+    limiteEmpreendimentos: LIMITE_ILIMITADO,
+    destaques: [
+      "Usuários, leads e obras ilimitados",
+      "Sem taxa de implantação",
+      "Todos os 6 painéis + IA + XML Portais",
+      "Suporte prioritário + integrações",
+    ],
   },
 ];
 
 export function obterDefinicaoPlano(codigo: string): DefinicaoPlano {
+  if (codigo === "enterprise") return PLANOS_SAAS[3];
   return PLANOS_SAAS.find((p) => p.codigo === codigo) ?? PLANOS_SAAS[0];
 }
 
 export function percentualUso(atual: number, limite: number): number {
+  if (ehIlimitado(limite)) return 0;
   if (limite <= 0) return 100;
   return Math.min(100, Math.round((atual / limite) * 100));
 }

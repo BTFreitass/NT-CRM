@@ -231,13 +231,14 @@ export default async function Home() {
             </div>
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               {PLANOS_SAAS.map((p) => {
-                const destaque = p.codigo === "profissional";
+                const destaque = p.codigo === "ilimitado";
                 return (
                   <Card key={p.codigo} className={destaque ? "border-primary ring-1 ring-primary/30 shadow-md" : ""}>
                     <CardHeader>
                       <CardTitle className="flex items-center justify-between text-base">
                         {p.nome}
-                        {destaque && <Badge>Mais escolhido</Badge>}
+                        {destaque && <Badge>Melhor custo-benefício</Badge>}
+                        {p.codigo === "profissional" && <Badge variant="secondary">Popular</Badge>}
                       </CardTitle>
                       <CardDescription>{p.descricao}</CardDescription>
                       <p className="pt-2 text-2xl font-bold">
