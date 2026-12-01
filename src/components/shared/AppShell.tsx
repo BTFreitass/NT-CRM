@@ -3,6 +3,7 @@ import type { Perfil } from "@/generated/prisma/enums";
 import { Logo } from "@/components/shared/Logo";
 import { TopMenu } from "@/components/shared/TopMenu";
 import { BuscaGlobal } from "@/components/shared/BuscaGlobal";
+import { AjudaContextual } from "@/components/shared/AjudaContextual";
 import { SinoNotificacoes } from "@/components/shared/SinoNotificacoes";
 import { MenuUsuario } from "@/components/shared/MenuUsuario";
 import { SeletorPainel } from "@/components/shared/SeletorPainel";
@@ -33,6 +34,7 @@ export async function AppShell({ perfil, children }: { perfil: Perfil; children:
           <TopMenu itens={menuDoPainel(perfil)} />
           <div className="ml-auto flex items-center gap-1">
             <BuscaGlobal perfil={perfil} />
+            <AjudaContextual />
             <SinoNotificacoes
               perfil={perfil}
               naoLidas={notificacoes.naoLidas}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Menu } from "lucide-react";
 import type { ItemMenu } from "@/lib/paineis";
+import { obterAjudaDaRota } from "@/lib/ajuda-telas";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,7 +48,12 @@ export function TopMenu({ itens }: { itens: ItemMenu[] }) {
                 {item.itens.map((sub) =>
                   sub.href ? (
                     <DropdownMenuItem key={sub.titulo} asChild>
-                      <Link href={sub.href}>{sub.titulo}</Link>
+                      <Link href={sub.href} title={obterAjudaDaRota(sub.href).resumo} className="flex flex-col items-start gap-0.5 py-1.5">
+                        <span className="font-medium">{sub.titulo}</span>
+                        <span className="line-clamp-1 max-w-60 text-[11px] text-muted-foreground">
+                          {obterAjudaDaRota(sub.href).resumo}
+                        </span>
+                      </Link>
                     </DropdownMenuItem>
                   ) : (
                     <DropdownMenuItem key={sub.titulo} disabled>
@@ -63,6 +69,7 @@ export function TopMenu({ itens }: { itens: ItemMenu[] }) {
               variant="ghost"
               size="sm"
               asChild
+              title={obterAjudaDaRota(item.href).resumo}
               className={cn(ativo(pathname, item.href) && "bg-accent text-accent-foreground")}
             >
               <Link href={item.href}>{item.titulo}</Link>
