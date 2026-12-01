@@ -8,18 +8,37 @@ import {
   ChevronLeft,
   ChevronRight,
   Columns3,
+  FileSpreadsheet,
   Globe,
   HardHat,
+  Home,
+  Landmark,
   MessageCircle,
   Receipt,
+  Repeat,
   Sparkles,
   Trophy,
   UserCheck,
   Users,
+  Wallet,
   Wand2,
 } from "lucide-react";
 
-type AbaId = "gestor" | "espelho" | "kanban" | "vitrine" | "match" | "metas" | "ia" | "pdv" | "cliente";
+type AbaId =
+  | "gestor"
+  | "espelho"
+  | "kanban"
+  | "vitrine"
+  | "match"
+  | "metas"
+  | "ia"
+  | "credito"
+  | "comissoes"
+  | "avulsos"
+  | "roleta"
+  | "relatorios"
+  | "pdv"
+  | "cliente";
 
 const ABAS: { id: AbaId; label: string; rota: string; icone: typeof BarChart3 }[] = [
   { id: "gestor", label: "Painel Gestor", rota: "nt-crm.app/gestor", icone: BarChart3 },
@@ -29,6 +48,11 @@ const ABAS: { id: AbaId; label: string; rota: string; icone: typeof BarChart3 }[
   { id: "match", label: "Match Inteligente", rota: "nt-crm.app/corretor/leads/ana-paula", icone: Wand2 },
   { id: "metas", label: "Metas & Pódio", rota: "nt-crm.app/gestor/metas", icone: Trophy },
   { id: "ia", label: "SDR IA + PDF", rota: "nt-crm.app/gestor/ia", icone: Sparkles },
+  { id: "credito", label: "Crédito & Repasse", rota: "nt-crm.app/correspondente/repasses", icone: Landmark },
+  { id: "comissoes", label: "Comissões & Lotes", rota: "nt-crm.app/gestor/comissoes", icone: Wallet },
+  { id: "avulsos", label: "Avulsos & XML", rota: "nt-crm.app/gestor/imoveis", icone: Home },
+  { id: "roleta", label: "Roleta & Webhooks", rota: "nt-crm.app/gestor/configuracoes/distribuicao", icone: Repeat },
+  { id: "relatorios", label: "Relatórios Excel", rota: "nt-crm.app/gestor/relatorios", icone: FileSpreadsheet },
   { id: "pdv", label: "PDV · Plantão", rota: "nt-crm.app/pdv", icone: UserCheck },
   { id: "cliente", label: "Portal do Cliente", rota: "nt-crm.app/cliente", icone: HardHat },
 ];
@@ -114,6 +138,9 @@ export function ShowcaseSistema() {
             https://{ativa.rota}
           </div>
           <div className="flex items-center gap-1.5">
+            <span className="mr-1 font-mono text-[10px] text-zinc-400">
+              {indice + 1}/{ABAS.length}
+            </span>
             <button
               type="button"
               onClick={anterior}
@@ -466,7 +493,210 @@ export function ShowcaseSistema() {
               </div>
             </div>
 
-            {/* Slide 8: PDV · Plantão */}
+            {/* Slide 8: Crédito & Repasse (CCA) */}
+            <div className="w-full shrink-0 p-5 text-left sm:p-6">
+              <div className="grid gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="flex items-center gap-1.5 text-sm font-semibold text-white">
+                      <Landmark className="size-4 text-primary" /> Painel do Correspondente Bancário (CCA)
+                    </p>
+                    <p className="text-xs text-zinc-400">Análise de crédito, aprovação Caixa/bancos, chat interno e kanban de repasses</p>
+                  </div>
+                  <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                    7 repasses ativos · R$ 2,14 M
+                  </span>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {[
+                    {
+                      fase: "Análise de Crédito",
+                      cor: "bg-sky-500",
+                      itens: [
+                        { cli: "Olívia Rezende", un: "Vila Nova · 202", banco: "Caixa · R$ 210 mil" },
+                        { cli: "Marcos Vinícius", un: "Vila Nova · 304", banco: "Itaú · R$ 265 mil" },
+                      ],
+                    },
+                    {
+                      fase: "Aprovado · Contrato",
+                      cor: "bg-amber-500",
+                      itens: [{ cli: "Paulo Sérgio Matos", un: "Vila Nova · 103", banco: "Caixa · FGTS R$ 32 mil" }],
+                    },
+                    {
+                      fase: "Repasse Liquidado",
+                      cor: "bg-emerald-500",
+                      itens: [
+                        { cli: "Carla Mendonça", un: "Vila Nova · 101", banco: "Liquidado · 100%" },
+                        { cli: "Diego Santana", un: "Vila Nova · 301", banco: "Liquidado · 100%" },
+                      ],
+                    },
+                  ].map((col) => (
+                    <div key={col.fase} className="rounded-xl border border-white/10 bg-zinc-900/70 p-3">
+                      <div className="mb-2 flex items-center gap-2">
+                        <span className={`size-2 rounded-full ${col.cor}`} />
+                        <span className="text-xs font-semibold text-white">{col.fase}</span>
+                      </div>
+                      <div className="grid gap-2">
+                        {col.itens.map((it) => (
+                          <div key={it.cli} className="rounded-lg border border-white/10 bg-zinc-950/70 p-2.5">
+                            <p className="text-xs font-medium text-white">{it.cli}</p>
+                            <p className="text-[10px] text-zinc-400">{it.un}</p>
+                            <p className="mt-1 text-[10px] font-semibold text-emerald-300">{it.banco}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Slide 9: Comissões & Lotes */}
+            <div className="w-full shrink-0 p-5 text-left sm:p-6">
+              <div className="grid gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="flex items-center gap-1.5 text-sm font-semibold text-white">
+                      <Wallet className="size-4 text-primary" /> Gestão de Comissões &amp; Lotes de Pagamento
+                    </p>
+                    <p className="text-xs text-zinc-400">Regras automáticas por empreendimento, divisão corretor/imobiliária e fechamento de lotes</p>
+                  </div>
+                  <span className="rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
+                    Lote #2026-12 · R$ 48.920
+                  </span>
+                </div>
+                <div className="grid gap-2 text-xs">
+                  {[
+                    { beneficiario: "Carlos Eduardo Silva (Corretor)", venda: "Vila Nova · Un. 101", regra: "2,5% VGV", valor: "R$ 6.225,00", status: "PAGA", cor: "bg-emerald-500/20 text-emerald-300" },
+                    { beneficiario: "NT Imóveis Parceira (Imobiliária)", venda: "Vila Nova · Un. 104", regra: "4,0% VGV", valor: "R$ 12.760,00", status: "LIBERADA", cor: "bg-sky-500/20 text-sky-300" },
+                    { beneficiario: "Fernanda Rocha (Corretor)", venda: "Vila Nova · Un. 301", regra: "2,5% VGV", valor: "R$ 6.600,00", status: "EM LOTE", cor: "bg-amber-500/20 text-amber-300" },
+                  ].map((c) => (
+                    <div key={c.beneficiario} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-zinc-900/70 px-3.5 py-2.5">
+                      <div>
+                        <p className="font-semibold text-white">{c.beneficiario}</p>
+                        <p className="text-[11px] text-zinc-400">{c.venda} · {c.regra}</p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="font-bold text-white">{c.valor}</span>
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${c.cor}`}>{c.status}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Slide 10: Imóveis Avulsos & XML Portais */}
+            <div className="w-full shrink-0 p-5 text-left sm:p-6">
+              <div className="grid gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="flex items-center gap-1.5 text-sm font-semibold text-white">
+                      <Home className="size-4 text-primary" /> Carteira de Imóveis Avulsos + XML Portais
+                    </p>
+                    <p className="text-xs text-zinc-400">Venda e locação de terceiros integrados em tempo real com ZAP, VivaReal e OLX (VRSync)</p>
+                  </div>
+                  <span className="rounded-md border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 font-mono text-[10px] text-sky-300">
+                    /api/portais/xml/sua-imobiliaria
+                  </span>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {[
+                    { cod: "AV-101", titulo: "Apto Vista Mar Atalaia", tipo: "Venda · 3q · 92m²", preco: "R$ 485.000", xml: "ZAP · VivaReal · OLX" },
+                    { cod: "AV-102", titulo: "Casa Condomínio Jardins", tipo: "Venda · 4q · 180m²", preco: "R$ 890.000", xml: "ZAP · VivaReal · OLX" },
+                    { cod: "AV-103", titulo: "Studio Mobiliado Centro", tipo: "Locação · 1q · 38m²", preco: "R$ 2.150/mês", xml: "Vitrine + Portais" },
+                  ].map((im) => (
+                    <div key={im.cod} className="rounded-xl border border-white/10 bg-zinc-900/70 p-3.5">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="font-mono text-zinc-400">{im.cod}</span>
+                        <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-semibold text-emerald-300">Publicado</span>
+                      </div>
+                      <p className="mt-1.5 text-xs font-bold text-white">{im.titulo}</p>
+                      <p className="text-[11px] text-zinc-400">{im.tipo}</p>
+                      <p className="mt-2 text-xs font-bold text-red-300">{im.preco}</p>
+                      <p className="mt-1 text-[10px] text-zinc-400">{im.xml}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Slide 11: Roleta & Webhooks */}
+            <div className="w-full shrink-0 p-5 text-left sm:p-6">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="rounded-xl border border-white/10 bg-zinc-900/70 p-4">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                    <Repeat className="size-3.5 text-primary" /> Roleta Automática de Leads
+                  </p>
+                  <p className="mt-1 text-[11px] text-zinc-400">Distribuição justa por empreendimento, origem e SLA de atendimento</p>
+                  <div className="mt-3 grid gap-2 text-xs">
+                    {[
+                      { fila: "Fila Meta Ads · Vila Nova", corretores: "6 corretores ativos", hoje: "18 leads hoje" },
+                      { fila: "Fila Vitrine Pública", corretores: "4 corretores ativos", hoje: "9 leads hoje" },
+                    ].map((f) => (
+                      <div key={f.fila} className="rounded-lg border border-white/5 bg-zinc-950/70 p-2.5">
+                        <p className="font-medium text-white">{f.fila}</p>
+                        <div className="mt-1 flex justify-between text-[10px] text-zinc-400">
+                          <span>{f.corretores}</span>
+                          <span className="font-semibold text-emerald-300">{f.hoje}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-zinc-900/70 p-4">
+                  <p className="text-xs font-semibold text-white">Webhooks + Importador CSV</p>
+                  <p className="mt-1 text-[11px] text-zinc-400">Receba leads de Meta Ads, Google, RD Station ou suba planilhas sem duplicar</p>
+                  <div className="mt-3 grid gap-2 text-[11px]">
+                    <div className="flex items-center justify-between rounded-lg border border-white/5 bg-zinc-950/70 px-3 py-2">
+                      <span className="text-zinc-200">Webhook Meta Lead Ads</span>
+                      <span className="rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] text-emerald-300">200 OK</span>
+                    </div>
+                    <div className="flex items-center justify-between rounded-lg border border-white/5 bg-zinc-950/70 px-3 py-2">
+                      <span className="text-zinc-200">Deduplicação CPF / Telefone</span>
+                      <span className="rounded bg-sky-500/20 px-2 py-0.5 text-[10px] text-sky-300">Ativa</span>
+                    </div>
+                    <div className="flex items-center justify-between rounded-lg border border-white/5 bg-zinc-950/70 px-3 py-2">
+                      <span className="text-zinc-200">Vencimento automático (SLA)</span>
+                      <span className="rounded bg-amber-500/20 px-2 py-0.5 text-[10px] text-amber-300">Redistribui</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Slide 12: Relatórios & Exportação Excel */}
+            <div className="w-full shrink-0 p-5 text-left sm:p-6">
+              <div className="grid gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="flex items-center gap-1.5 text-sm font-semibold text-white">
+                      <FileSpreadsheet className="size-4 text-primary" /> Relatórios Gerenciais &amp; Exportação Excel
+                    </p>
+                    <p className="text-xs text-zinc-400">Funil completo de conversão, origem de leads, VGV e exportação CSV em 1 clique</p>
+                  </div>
+                  <span className="rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
+                    Exportar CSV / Excel
+                  </span>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-4">
+                  {[
+                    { etapa: "Leads recebidos", qtd: "412", pct: "100%" },
+                    { etapa: "Visitas realizadas", qtd: "128", pct: "31%" },
+                    { etapa: "Pré-cadastros CCA", qtd: "54", pct: "13%" },
+                    { etapa: "Vendas fechadas", qtd: "19", pct: "4,6%" },
+                  ].map((e) => (
+                    <div key={e.etapa} className="rounded-xl border border-white/10 bg-zinc-900/70 p-3.5">
+                      <p className="text-[11px] text-zinc-400">{e.etapa}</p>
+                      <p className="mt-1 text-xl font-bold text-white">{e.qtd}</p>
+                      <p className="mt-0.5 text-[11px] font-semibold text-emerald-400">{e.pct} do funil</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Slide 13: PDV · Plantão */}
             <div className="w-full shrink-0 p-5 text-left sm:p-6">
               <div className="grid gap-4 lg:grid-cols-12">
                 <div className="rounded-xl border border-primary/40 bg-primary/10 p-4 lg:col-span-5">
