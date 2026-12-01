@@ -366,11 +366,11 @@ export default async function Home() {
                 <Sparkles className="mt-0.5 size-5 shrink-0 text-primary" />
                 <div>
                   <p className="text-sm font-bold text-foreground">
-                    Oferta para as 10 primeiras imobiliárias: preço fixo garantido por 1 ano
+                    Oferta para as 10 primeiras imobiliárias: preço fixo garantido por 1 ano (até 40% OFF)
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Quem entrar agora trava os valores de lançamento (R$ 149 / R$ 349 / R$ 599) sem reajuste por 12 meses,
-                    sem taxa de setup no self-service e sem fidelidade.
+                    Quem entrar agora trava R$ 149 / R$ 349 / R$ 599 sem reajuste por 12 meses. Após as 10 primeiras vagas,
+                    entram os valores normais de tabela (R$ 249 / R$ 499 / R$ 899/mês).
                   </p>
                 </div>
               </div>
@@ -382,6 +382,10 @@ export default async function Home() {
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               {PLANOS_SAAS.map((p) => {
                 const destaque = p.codigo === "ilimitado";
+                const descontoPct =
+                  p.valorNormalMensal && p.valorMensal > 0
+                    ? Math.round(((p.valorNormalMensal - p.valorMensal) / p.valorNormalMensal) * 100)
+                    : 0;
                 return (
                   <Card key={p.codigo} className={destaque ? "border-primary ring-1 ring-primary/30 shadow-md" : ""}>
                     <CardHeader>
@@ -391,14 +395,32 @@ export default async function Home() {
                         {p.codigo === "profissional" && <Badge variant="secondary">Popular</Badge>}
                       </CardTitle>
                       <CardDescription>{p.descricao}</CardDescription>
-                      <p className="pt-2 text-2xl font-bold">
-                        {p.valorMensal === 0 ? "Grátis" : `${formatarMoeda(p.valorMensal)}/mês`}
-                      </p>
-                      {p.valorMensal > 0 && (
-                        <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-                          Preço fixo por 12 meses (10 primeiras)
+                      <div className="pt-2">
+                        {p.valorNormalMensal ? (
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="text-muted-foreground line-through">
+                              {formatarMoeda(p.valorNormalMensal)}/mês
+                            </span>
+                            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                              -{descontoPct}% Fundadores
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="h-4" />
+                        )}
+                        <p className="mt-0.5 text-2xl font-bold">
+                          {p.valorMensal === 0 ? "Grátis" : `${formatarMoeda(p.valorMensal)}/mês`}
                         </p>
-                      )}
+                        {p.valorNormalMensal && (
+                          <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+                            <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                              Fixo por 1 ano (10 primeiras)
+                            </span>
+                            <br />
+                            Preço normal após: <strong className="text-foreground">{formatarMoeda(p.valorNormalMensal)}/mês</strong>
+                          </p>
+                        )}
+                      </div>
                     </CardHeader>
                     <CardContent className="grid gap-4">
                       <ul className="grid gap-1.5 text-xs text-muted-foreground">

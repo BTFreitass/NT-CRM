@@ -5,6 +5,8 @@ export type DefinicaoPlano = {
   nome: string;
   descricao: string;
   valorMensal: number;
+  /** Preço normal de tabela após encerrar as 10 vagas de clientes fundadores. */
+  valorNormalMensal?: number;
   limiteUsuarios: number;
   limiteLeads: number;
   limiteEmpreendimentos: number;
@@ -33,6 +35,7 @@ export const PLANOS_SAAS: DefinicaoPlano[] = [
     nome: "Starter",
     descricao: "Para imobiliárias enxutas em crescimento (100% self-service).",
     valorMensal: 149,
+    valorNormalMensal: 249,
     limiteUsuarios: 15,
     limiteLeads: 2_500,
     limiteEmpreendimentos: 10,
@@ -44,6 +47,7 @@ export const PLANOS_SAAS: DefinicaoPlano[] = [
     nome: "Profissional",
     descricao: "Operação completa com correspondente, PDV e pós-venda.",
     valorMensal: 349,
+    valorNormalMensal: 499,
     limiteUsuarios: 50,
     limiteLeads: 15_000,
     limiteEmpreendimentos: 40,
@@ -55,6 +59,7 @@ export const PLANOS_SAAS: DefinicaoPlano[] = [
     nome: "Ilimitado",
     descricao: "Tudo liberado sem cobrança por usuário ou módulo — menos de 1/3 do CV.",
     valorMensal: 599,
+    valorNormalMensal: 899,
     limiteUsuarios: LIMITE_ILIMITADO,
     limiteLeads: LIMITE_ILIMITADO,
     limiteEmpreendimentos: LIMITE_ILIMITADO,
