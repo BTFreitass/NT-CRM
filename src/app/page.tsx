@@ -19,6 +19,7 @@ import { formatarMoeda } from "@/lib/format";
 import { PLANOS_SAAS } from "@/modules/saas/planos.regras";
 import { Logo } from "@/components/shared/Logo";
 import { ShowcaseSistema } from "@/components/landing/ShowcaseSistema";
+import { CalculadoraEconomia } from "@/components/landing/CalculadoraEconomia";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -194,6 +195,16 @@ export default async function Home() {
                 variant="outline"
                 className="h-11 border-white/15 bg-white/5 px-6 text-white hover:bg-white/10 hover:text-white"
               >
+                <Link href="/vitrine/nt" target="_blank">
+                  Ver Vitrine ao vivo
+                </Link>
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                variant="ghost"
+                className="h-11 px-5 text-zinc-300 hover:bg-white/10 hover:text-white"
+              >
                 <Link href="/login">Entrar no sistema</Link>
               </Button>
             </div>
@@ -344,6 +355,9 @@ export default async function Home() {
                 </tbody>
               </table>
             </div>
+
+            {/* Calculadora interativa de economia */}
+            <CalculadoraEconomia />
           </div>
         </section>
 
