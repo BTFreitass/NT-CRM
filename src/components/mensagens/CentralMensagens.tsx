@@ -1,0 +1,379 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { ExternalLink, Loader2, MessageSquare, RefreshCw, Search, Send } from "lucide-react";
+import { toast } from "sonner";
+import type { Perfil } from "@/generated/prisma/enums";
+import { enviarMensagemAction, listarMensagensAction, type MensagemChat } from "@/app/actions/mensagens";
+import type { ConversaInbox, EntidadeChat } from "@/modules/mensagens/mensagens.service";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+const ROTULO_ENTIDADE: Record<EntidadeChat, string> = {
+  PreCadastro: "Pré-cadastro",
+  Repasse: "Repasse",
+  Reserva: "Reserva",
+};
+
+const ROTA_ENTIDADE: Record<EntidadeChat, string> = {
+  PreCadastro: "pre-cadastros",
+  Repasse: "repasses",
+  Reserva: "reservas",
+};
+
+const RESPOSTAS_RAPIDAS = [
+  "Documentação conferida e aprovada ✅",
+  "Falta comprovante de renda atualizado 📄",
+  "Crédito aprovado! Pode seguir para reserva 🎉",
+  "Qual a previsão de retorno do banco?",
+  "Contrato assinado, seguindo para registro ✍️",
+];
+
+function formatarHoraCurta(iso: string) {
+  const d = new Date(iso);
+  return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
+export function CentralMensagens({
+  perfil,
+  base,
+  usuarioId,
+  conversas: iniciais,
+}: {
+  perfil: Perfil;
+  base: string;
+  usuarioId: string;
+  conversas: ConversaInbox[];
+}) {
+  const [conversas, setConversas] = useState(iniciais);
+  const [busca, setBusca] = useState("");
+  const [filtroTipo, setFiltroTipo] = useState<"TODOS" | EntidadeChat>("TODOS");
+  const [selecionadaChave, setSelecionadaChave] = useState<string | null>(iniciais[0]?.chave ?? null);
+  const [mensagens, setMensagens] = useState<MensagemChat[]>([]);
+  const [texto, setTexto] = useState("");
+  const [carregandoChat, setCarregandoChat] = useState(false);
+  const [enviando, startTransition] = useTransition();
+  const fimRef = useRef<HTMLDivElement>(null);
+
+  const selecionada = useMemo(
+    () => conversas.find((c) => c.chave === selecionadaChave) ?? null,
+    [conversas, selecionadaChave],
+  );
+
+  const filtradas = useMemo(() => {
+    const q = busca.trim().toLowerCase();
+    return conversas.filter((c) => {
+      if (filtroTipo !== "TODOS" && c.entidade !== filtroTipo) return false;
+      if (!q) return true;
+      return (
+        c.cliente.toLowerCase().includes(q) ||
+        c.contexto.toLowerCase().includes(q) ||
+        (c.correspondente ?? "").toLowerCase().includes(q) ||
+        (c.corretor ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [conversas, busca, filtroTipo]);
+
+  const carregarMensagens = useCallback(
+    async (conv: ConversaInbox) => {
+      setCarregandoChat(true);
+      const res = await listarMensagensAction(perfil, conv.entidade, conv.entidadeId);
+      setCarregandoChat(false);
+      if (res.ok) {
+        setMensagens(res.data);
+      } else {
+        toast.error(res.erro);
+      }
+    },
+    [perfil],
+  );
+
+  useEffect(() => {
+    if (!selecionada) return;
+    let ativo = true;
+    (async () => {
+      setCarregandoChat(true);
+      const res = await listarMensagensAction(perfil, selecionada.entidade, selecionada.entidadeId);
+      if (!ativo) return;
+      setCarregandoChat(false);
+      if (res.ok) setMensagens(res.data);
+    })();
+    return () => {
+      ativo = false;
+    };
+  }, [perfil, selecionada]);
+
+  useEffect(() => {
+    fimRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [mensagens]);
+
+  function enviar(conteudo?: string) {
+    if (!selecionada) return;
+    const msg = (conteudo ?? texto).trim();
+    if (!msg) return;
+    startTransition(async () => {
+      const res = await enviarMensagemAction(perfil, selecionada.entidade, selecionada.entidadeId, msg);
+      if (!res.ok) {
+        toast.error(res.erro);
+        return;
+      }
+      setTexto("");
+      const atualizadas = await listarMensagensAction(perfil, selecionada.entidade, selecionada.entidadeId);
+      if (atualizadas.ok) {
+        setMensagens(atualizadas.data);
+        const ultima = atualizadas.data[atualizadas.data.length - 1];
+        if (ultima) {
+          setConversas((prev) =>
+            prev.map((c) =>
+              c.chave === selecionada.chave
+                ? {
+                    ...c,
+                    ultimaMensagem: ultima.texto,
+                    ultimoAutor: ultima.autor,
+                    ultimaDataIso: ultima.criadoEm,
+                    totalMensagens: atualizadas.data.length,
+                  }
+                : c,
+            ),
+          );
+        }
+      }
+    });
+  }
+
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
+            <MessageSquare className="size-6 text-primary" />
+            Central de Mensagens
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Converse direto entre Gestor, Coordenador, Corretor e Correspondente (CCA) em um só lugar — com notificação instantânea.
+          </p>
+        </div>
+        <Badge variant="secondary" className="text-xs">
+          {conversas.length} conversa(s)
+        </Badge>
+      </div>
+
+      <div className="grid min-h-[70vh] overflow-hidden rounded-xl border bg-card shadow-xs lg:grid-cols-[340px_1fr]">
+        {/* Coluna esquerda: lista de conversas */}
+        <aside className="flex flex-col border-b lg:border-r lg:border-b-0">
+          <div className="grid gap-2 border-b p-3">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+              <Input
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                placeholder="Buscar cliente, obra ou correspondente…"
+                className="pl-8 text-xs"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {(["TODOS", "PreCadastro", "Repasse", "Reserva"] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setFiltroTipo(t)}
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                    filtroTipo === t
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {t === "TODOS" ? "Todos" : ROTULO_ENTIDADE[t]}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto divide-y" style={{ maxHeight: "62vh" }}>
+            {filtradas.length === 0 ? (
+              <p className="p-6 text-center text-xs text-muted-foreground">
+                Nenhuma conversa encontrada neste filtro.
+              </p>
+            ) : (
+              filtradas.map((c) => {
+                const ativa = c.chave === selecionadaChave;
+                return (
+                  <button
+                    key={c.chave}
+                    type="button"
+                    onClick={() => setSelecionadaChave(c.chave)}
+                    className={`flex w-full flex-col gap-1 p-3 text-left transition-colors hover:bg-muted/50 ${
+                      ativa ? "bg-primary/10 border-l-2 border-l-primary" : ""
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-sm font-semibold">{c.cliente}</span>
+                      <span className="shrink-0 text-[10px] text-muted-foreground">
+                        {formatarHoraCurta(c.ultimaDataIso)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                      <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+                        {ROTULO_ENTIDADE[c.entidade]}
+                      </Badge>
+                      <span
+                        className="rounded px-1.5 py-0 font-medium text-white"
+                        style={{ backgroundColor: c.situacaoCor }}
+                      >
+                        {c.situacaoNome}
+                      </span>
+                      {c.totalMensagens > 0 && (
+                        <span className="ml-auto rounded-full bg-primary/15 px-1.5 font-semibold text-primary">
+                          {c.totalMensagens}
+                        </span>
+                      )}
+                    </div>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {c.ultimaMensagem
+                        ? `${c.ultimoAutor?.split(" ")[0]}: ${c.ultimaMensagem}`
+                        : `${c.contexto}${c.correspondente ? ` · ${c.correspondente}` : ""}`}
+                    </p>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </aside>
+
+        {/* Coluna direita: chat ativo */}
+        <section className="flex flex-col">
+          {!selecionada ? (
+            <div className="flex flex-1 flex-col items-center justify-center p-8 text-center text-muted-foreground">
+              <MessageSquare className="mb-3 size-10 opacity-30" />
+              <p className="text-sm font-medium">Selecione uma conversa à esquerda para começar</p>
+              <p className="mt-1 text-xs">
+                Todas as conversas de Pré-cadastros, Repasses e Reservas aparecem aqui em um só lugar.
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Topo do chat */}
+              <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/30 px-4 py-3">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-sm font-bold">{selecionada.cliente}</h2>
+                    <Badge variant="secondary" className="text-[10px]">
+                      {ROTULO_ENTIDADE[selecionada.entidade]}
+                    </Badge>
+                    <span
+                      className="rounded px-1.5 py-0.5 text-[10px] font-medium text-white"
+                      style={{ backgroundColor: selecionada.situacaoCor }}
+                    >
+                      {selecionada.situacaoNome}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {selecionada.contexto}
+                    {selecionada.correspondente ? ` · CCA: ${selecionada.correspondente}` : ""}
+                    {selecionada.corretor ? ` · Corretor: ${selecionada.corretor}` : ""}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="size-8"
+                    title="Atualizar mensagens"
+                    onClick={() => carregarMensagens(selecionada)}
+                  >
+                    <RefreshCw className={`size-4 ${carregandoChat ? "animate-spin" : ""}`} />
+                  </Button>
+                  <Button asChild size="sm" variant="outline" className="h-8 gap-1 text-xs">
+                    <Link href={`${base}/${ROTA_ENTIDADE[selecionada.entidade]}/${selecionada.entidadeId}`}>
+                      Abrir ficha <ExternalLink className="size-3.5" />
+                    </Link>
+                  </Button>
+                </div>
+              </header>
+
+              {/* Mensagens */}
+              <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto bg-muted/15 p-4" style={{ maxHeight: "48vh" }}>
+                {carregandoChat && mensagens.length === 0 ? (
+                  <div className="flex flex-1 items-center justify-center gap-2 text-xs text-muted-foreground">
+                    <Loader2 className="size-4 animate-spin" /> Carregando conversa…
+                  </div>
+                ) : mensagens.length === 0 ? (
+                  <p className="my-auto text-center text-xs text-muted-foreground">
+                    Nenhuma mensagem ainda. Use uma resposta rápida abaixo ou escreva para iniciar o atendimento.
+                  </p>
+                ) : (
+                  mensagens.map((m) => {
+                    const minha = m.autorId === usuarioId;
+                    return (
+                      <div key={m.id} className={`flex flex-col ${minha ? "items-end" : "items-start"}`}>
+                        <div
+                          className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-sm shadow-xs ${
+                            minha
+                              ? "rounded-br-sm bg-primary text-primary-foreground"
+                              : "rounded-bl-sm border bg-card text-foreground"
+                          }`}
+                        >
+                          <div className="mb-0.5 flex items-center gap-2 text-[10px] opacity-80">
+                            <span className="font-semibold">{m.autor}</span>
+                            <span>· {m.perfil}</span>
+                          </div>
+                          <p className="whitespace-pre-wrap leading-relaxed">{m.texto}</p>
+                          <p className="mt-1 text-right text-[10px] opacity-70">{formatarHoraCurta(m.criadoEm)}</p>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+                <div ref={fimRef} />
+              </div>
+
+              {/* Respostas rápidas + Campo de envio */}
+              <div className="grid gap-2 border-t bg-background p-3">
+                <div className="flex gap-1.5 overflow-x-auto pb-1">
+                  {RESPOSTAS_RAPIDAS.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      disabled={enviando}
+                      onClick={() => enviar(r)}
+                      className="shrink-0 rounded-full border bg-muted/40 px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/10 hover:text-foreground"
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    enviar();
+                  }}
+                  className="flex items-end gap-2"
+                >
+                  <textarea
+                    rows={2}
+                    value={texto}
+                    onChange={(e) => setTexto(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        enviar();
+                      }
+                    }}
+                    placeholder="Escreva sua mensagem… (Enter envia, Shift+Enter quebra linha)"
+                    className="flex-1 resize-none rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                  <Button type="submit" disabled={enviando || !texto.trim()} className="h-10 gap-1.5 px-4">
+                    <Send className="size-4" /> Enviar
+                  </Button>
+                </form>
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

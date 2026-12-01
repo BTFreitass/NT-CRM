@@ -1,7 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { ErroNegocio } from "@/lib/result";
-import type { Contexto } from "@/lib/scope";
+import { escopoPreCadastro, escopoRepasse, escopoReserva, type Contexto } from "@/lib/scope";
 import { PAINEIS } from "@/lib/paineis";
 import { notificar } from "@/modules/notificacoes/notificacoes.service";
 import { exigirAcessoEntidade } from "@/modules/documentos/documentos.service";
@@ -94,7 +94,188 @@ export async function mensagensParaChat(ctx: Contexto, entidade: EntidadeChat, e
     texto: m.texto,
     autor: m.autor.nome,
     autorId: m.autor.id,
-    perfil: m.autor.perfis.some((p) => p.perfil === "CORRESPONDENTE") ? "Correspondente" : m.autor.perfis.some((p) => p.perfil === "GESTOR") ? "Gestor" : "Corretor",
+    perfil: m.autor.perfis.some((p) => p.perfil === "CORRESPONDENTE")
+      ? "Correspondente"
+      : m.autor.perfis.some((p) => p.perfil === "GESTOR")
+        ? "Gestor"
+        : m.autor.perfis.some((p) => p.perfil === "COORDENADOR")
+          ? "Coordenador"
+          : "Corretor",
     criadoEm: m.criadoEm.toISOString(),
   }));
+}
+
+export interface ConversaInbox {
+  chave: string;
+  entidade: EntidadeChat;
+  entidadeId: string;
+  cliente: string;
+  contexto: string;
+  situacaoNome: string;
+  situacaoCor: string;
+  correspondente: string | null;
+  corretor: string | null;
+  ultimaMensagem: string | null;
+  ultimoAutor: string | null;
+  ultimaDataIso: string;
+  totalMensagens: number;
+}
+
+/** Lista unificada de conversas (Pré-cadastros, Repasses e Reservas) no escopo do usuário para a Central de Mensagens. */
+export async function listarConversasInbox(ctx: Contexto): Promise<ConversaInbox[]> {
+  const [preCadastros, repasses, reservas, mensagens] = await Promise.all([
+    prisma.preCadastro.findMany({
+      where: escopoPreCadastro(ctx),
+      select: {
+        id: true,
+        atualizadoEm: true,
+        pessoa: { select: { nome: true } },
+        empreendimento: { select: { nome: true } },
+        corretor: { select: { nome: true } },
+        correspondente: { select: { razaoSocial: true } },
+        situacao: { select: { nome: true, cor: true } },
+      },
+      orderBy: { atualizadoEm: "desc" },
+      take: 40,
+    }),
+    prisma.repasse.findMany({
+      where: escopoRepasse(ctx),
+      select: {
+        id: true,
+        atualizadoEm: true,
+        correspondente: { select: { razaoSocial: true } },
+        situacao: { select: { nome: true, cor: true } },
+        reserva: {
+          select: {
+            pessoa: { select: { nome: true } },
+            corretor: { select: { nome: true } },
+            unidade: {
+              select: {
+                numero: true,
+                bloco: { select: { etapa: { select: { empreendimento: { select: { nome: true } } } } } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { atualizadoEm: "desc" },
+      take: 40,
+    }),
+    prisma.reserva.findMany({
+      where: escopoReserva(ctx),
+      select: {
+        id: true,
+        atualizadoEm: true,
+        pessoa: { select: { nome: true } },
+        corretor: { select: { nome: true } },
+        preCadastro: { select: { correspondente: { select: { razaoSocial: true } } } },
+        situacao: { select: { nome: true, cor: true } },
+        unidade: {
+          select: {
+            numero: true,
+            bloco: { select: { etapa: { select: { empreendimento: { select: { nome: true } } } } } },
+          },
+        },
+      },
+      orderBy: { atualizadoEm: "desc" },
+      take: 30,
+    }),
+    prisma.mensagem.findMany({
+      where: { empresaId: ctx.empresaId },
+      select: {
+        entidade: true,
+        entidadeId: true,
+        texto: true,
+        criadoEm: true,
+        autor: { select: { nome: true } },
+      },
+      orderBy: { criadoEm: "desc" },
+      take: 400,
+    }),
+  ]);
+
+  const resumoPorChave = new Map<string, { texto: string; autor: string; data: Date; total: number }>();
+  for (const m of mensagens) {
+    const k = `${m.entidade}:${m.entidadeId}`;
+    const cur = resumoPorChave.get(k);
+    if (!cur) {
+      resumoPorChave.set(k, { texto: m.texto, autor: m.autor.nome, data: m.criadoEm, total: 1 });
+    } else {
+      cur.total += 1;
+    }
+  }
+
+  const conversas: ConversaInbox[] = [];
+
+  for (const p of preCadastros) {
+    const k = `PreCadastro:${p.id}`;
+    const msg = resumoPorChave.get(k);
+    conversas.push({
+      chave: k,
+      entidade: "PreCadastro",
+      entidadeId: p.id,
+      cliente: p.pessoa.nome,
+      contexto: p.empreendimento.nome,
+      situacaoNome: p.situacao.nome,
+      situacaoCor: p.situacao.cor,
+      correspondente: p.correspondente?.razaoSocial ?? null,
+      corretor: p.corretor.nome,
+      ultimaMensagem: msg?.texto ?? null,
+      ultimoAutor: msg?.autor ?? null,
+      ultimaDataIso: (msg?.data ?? p.atualizadoEm).toISOString(),
+      totalMensagens: msg?.total ?? 0,
+    });
+  }
+
+  for (const r of repasses) {
+    const k = `Repasse:${r.id}`;
+    const msg = resumoPorChave.get(k);
+    const empNome = r.reserva.unidade.bloco.etapa.empreendimento.nome;
+    conversas.push({
+      chave: k,
+      entidade: "Repasse",
+      entidadeId: r.id,
+      cliente: r.reserva.pessoa.nome,
+      contexto: `${empNome} · Un. ${r.reserva.unidade.numero}`,
+      situacaoNome: r.situacao.nome,
+      situacaoCor: r.situacao.cor,
+      correspondente: r.correspondente?.razaoSocial ?? null,
+      corretor: r.reserva.corretor.nome,
+      ultimaMensagem: msg?.texto ?? null,
+      ultimoAutor: msg?.autor ?? null,
+      ultimaDataIso: (msg?.data ?? r.atualizadoEm).toISOString(),
+      totalMensagens: msg?.total ?? 0,
+    });
+  }
+
+  for (const r of reservas) {
+    const k = `Reserva:${r.id}`;
+    const msg = resumoPorChave.get(k);
+    const empNome = r.unidade.bloco.etapa.empreendimento.nome;
+    conversas.push({
+      chave: k,
+      entidade: "Reserva",
+      entidadeId: r.id,
+      cliente: r.pessoa.nome,
+      contexto: `${empNome} · Un. ${r.unidade.numero}`,
+      situacaoNome: r.situacao.nome,
+      situacaoCor: r.situacao.cor,
+      correspondente: r.preCadastro?.correspondente?.razaoSocial ?? null,
+      corretor: r.corretor.nome,
+      ultimaMensagem: msg?.texto ?? null,
+      ultimoAutor: msg?.autor ?? null,
+      ultimaDataIso: (msg?.data ?? r.atualizadoEm).toISOString(),
+      totalMensagens: msg?.total ?? 0,
+    });
+  }
+
+  conversas.sort((a, b) => {
+    // Conversas com mensagens recentes aparecem primeiro
+    if ((b.totalMensagens > 0) !== (a.totalMensagens > 0)) {
+      return b.totalMensagens > 0 ? 1 : -1;
+    }
+    return b.ultimaDataIso.localeCompare(a.ultimaDataIso);
+  });
+
+  return conversas;
 }

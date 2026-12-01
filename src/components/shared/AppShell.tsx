@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MessageSquare } from "lucide-react";
 import type { Perfil } from "@/generated/prisma/enums";
 import { Logo } from "@/components/shared/Logo";
 import { TopMenu } from "@/components/shared/TopMenu";
@@ -34,6 +35,20 @@ export async function AppShell({ perfil, children }: { perfil: Perfil; children:
           <TopMenu itens={menuDoPainel(perfil)} />
           <div className="ml-auto flex items-center gap-1">
             <BuscaGlobal perfil={perfil} />
+            {(perfil === "GESTOR" ||
+              perfil === "COORDENADOR" ||
+              perfil === "IMOBILIARIA" ||
+              perfil === "CORRETOR" ||
+              perfil === "CORRESPONDENTE") && (
+              <Link
+                href={`${painel.rota}/mensagens`}
+                title="Central de Mensagens: converse direto com Correspondente, Gestor e Corretores"
+                aria-label="Central de Mensagens"
+                className="inline-flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <MessageSquare className="size-4" />
+              </Link>
+            )}
             <AjudaContextual />
             <SinoNotificacoes
               perfil={perfil}

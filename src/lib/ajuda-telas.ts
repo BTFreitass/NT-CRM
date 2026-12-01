@@ -6,6 +6,14 @@ export interface AjudaTela {
 
 const AJUDA_POR_SUFIXO: Array<{ teste: (path: string) => boolean; ajuda: AjudaTela }> = [
   {
+    teste: (p) => p.endsWith("/mensagens"),
+    ajuda: {
+      titulo: "Central de Mensagens (Gestor ↔ Correspondente ↔ Corretor)",
+      resumo: "Todas as conversas de Pré-cadastros, Repasses e Reservas reunidas em uma única caixa estilo WhatsApp Web.",
+      dica: "Use as respostas rápidas em 1 clique abaixo do chat ou aperte Enter para enviar com notificação imediata.",
+    },
+  },
+  {
     teste: (p) => p.endsWith("/dashboards"),
     ajuda: {
       titulo: "Dashboards Executivos",
