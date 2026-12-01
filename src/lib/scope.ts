@@ -80,7 +80,7 @@ export function escopoEmpreendimento(ctx: Contexto): Prisma.EmpreendimentoWhereI
   }
 }
 
-/** Usuários que o perfil pode ver como responsáveis (filtros, transferência, ranking). */
+/** Usuários que o perfil pode ver como responsáveis (filtros, transferência, ranking, equipe). */
 export function escopoUsuario(ctx: Contexto): Prisma.UsuarioWhereInput {
   const base = { empresaId: ctx.empresaId };
   switch (ctx.perfil) {
@@ -90,6 +90,8 @@ export function escopoUsuario(ctx: Contexto): Prisma.UsuarioWhereInput {
       return ctx.imobiliariaId ? { ...base, imobiliariaId: ctx.imobiliariaId } : base;
     case "IMOBILIARIA":
       return { ...base, imobiliariaId: ctx.imobiliariaId ?? NENHUM };
+    case "CORRESPONDENTE":
+      return { ...base, correspondenteId: ctx.correspondenteId ?? NENHUM };
     default:
       return { ...base, id: ctx.usuarioId };
   }

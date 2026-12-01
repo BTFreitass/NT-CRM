@@ -8,6 +8,8 @@ import {
   DragOverlay,
   KeyboardSensor,
   PointerSensor,
+  TouchSensor,
+  closestCorners,
   useDraggable,
   useDroppable,
   useSensor,
@@ -15,7 +17,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { AlarmClock, Calendar, Layers, MoreVertical } from "lucide-react";
+import { AlarmClock, Calendar, GripVertical, Layers, MoreVertical } from "lucide-react";
 import { toast } from "sonner";
 import type { Perfil } from "@/generated/prisma/enums";
 import { cancelarAction, moverAction } from "@/app/actions/workflow";
@@ -76,13 +78,21 @@ function Cartao({
     <div
       ref={setNodeRef}
       className={cn(
-        "rounded-md border bg-card p-2.5 text-sm shadow-xs",
-        isDragging && !arrastando && "opacity-40",
-        arrastando && "rotate-2 shadow-lg",
+        "rounded-md border bg-card p-2.5 text-sm shadow-xs transition-shadow hover:border-primary/40",
+        isDragging && !arrastando && "opacity-35",
+        arrastando && "rotate-1 scale-[1.02] border-primary shadow-xl ring-2 ring-primary/30",
       )}
       data-testid={`card-${card.titulo}`}
     >
       <div className="flex items-start gap-1">
+        <div
+          className="mt-0.5 cursor-grab text-muted-foreground/50 hover:text-primary active:cursor-grabbing touch-none"
+          title="Segure e arraste para mover de coluna"
+          {...listeners}
+          {...attributes}
+        >
+          <GripVertical className="size-3.5" />
+        </div>
         <div className="min-w-0 flex-1 cursor-grab touch-none active:cursor-grabbing" {...listeners} {...attributes}>
           <Link href={href} className="font-medium hover:underline" onPointerDown={(e) => e.stopPropagation()}>
             {card.titulo}
@@ -202,7 +212,11 @@ export function QuadroKanban({
   const [cancela, setCancela] = useState<{ id: string; de: string; para: string } | null>(null);
   const [motivo, setMotivo] = useState("");
   const [, startTransition] = useTransition();
-  const sensores = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor));
+  const sensores = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
+    useSensor(KeyboardSensor),
+  );
 
   // Coleta todos os meses disponíveis nos cards para o filtro mensal
   const mesesDisponiveis = useMemo(() => {
@@ -314,13 +328,17 @@ export function QuadroKanban({
 
       <DndContext
         sensors={sensores}
+        collisionDetection={closestCorners}
         onDragStart={(e: DragStartEvent) =>
           setAtivo(colunaDo(String(e.active.id))?.itens.find((l) => l.id === e.active.id) ?? null)
         }
         onDragCancel={() => setAtivo(null)}
         onDragEnd={(e: DragEndEvent) => {
           setAtivo(null);
-          if (e.over) mover(String(e.active.id), String(e.over.id));
+          if (!e.over) return;
+          const overId = String(e.over.id);
+          const destinoColuna = colunas.some((c) => c.id === overId) ? overId : colunaDo(overId)?.id;
+          if (destinoColuna) mover(String(e.active.id), destinoColuna);
         }}
       >
         <div className="flex gap-3 overflow-x-auto pb-2">

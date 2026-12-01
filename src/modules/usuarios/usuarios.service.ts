@@ -7,7 +7,10 @@ import { registrarDiferencas, registrarHistorico } from "@/modules/historico/his
 import { trocarSenhaSchema, usuarioSchema } from "./usuarios.schema";
 
 export const podeGerenciarUsuarios = (ctx: Contexto) =>
-  ctx.perfil === "GESTOR" || ctx.perfil === "COORDENADOR" || ctx.perfil === "IMOBILIARIA";
+  ctx.perfil === "GESTOR" ||
+  ctx.perfil === "COORDENADOR" ||
+  ctx.perfil === "IMOBILIARIA" ||
+  ctx.perfil === "CORRESPONDENTE";
 
 export async function listarUsuarios(ctx: Contexto) {
   if (!podeGerenciarUsuarios(ctx)) throw new ErroNegocio("Sem permissão.");
@@ -39,7 +42,13 @@ export async function opcoesCadastroUsuario(ctx: Contexto) {
     }),
     ctx.perfil === "GESTOR"
       ? prisma.correspondente.findMany({ where: { empresaId: ctx.empresaId }, select: { id: true, razaoSocial: true }, orderBy: { razaoSocial: "asc" } })
-      : Promise.resolve([]),
+      : ctx.perfil === "CORRESPONDENTE"
+        ? prisma.correspondente.findMany({
+            where: { empresaId: ctx.empresaId, id: ctx.correspondenteId ?? "__sem__" },
+            select: { id: true, razaoSocial: true },
+            orderBy: { razaoSocial: "asc" },
+          })
+        : Promise.resolve([]),
   ]);
   return { imobiliarias, correspondentes };
 }
@@ -49,10 +58,16 @@ export async function salvarUsuario(ctx: Contexto, id: string | null, dados: unk
   if (!podeGerenciarUsuarios(ctx)) throw new ErroNegocio("Sem permissão para cadastrar usuários.");
   const d = usuarioSchema.parse(dados);
 
-  if (ctx.perfil === "IMOBILIARIA") {
-    if (d.perfis.some((p) => p !== "CORRETOR")) throw new ErroNegocio("A imobiliária cadastra apenas corretores.");
+  if (ctx.perfil === "IMOBILIARIA" || ctx.perfil === "COORDENADOR") {
+    if (d.perfis.some((p) => p !== "CORRETOR")) throw new ErroNegocio("Seu perfil cadastra apenas corretores.");
     d.imobiliariaId = ctx.imobiliariaId;
     d.correspondenteId = null;
+  }
+  if (ctx.perfil === "CORRESPONDENTE") {
+    if (!ctx.correspondenteId) throw new ErroNegocio("Seu usuário precisa estar vinculado a um correspondente.");
+    if (d.perfis.some((p) => p !== "CORRESPONDENTE")) throw new ErroNegocio("O correspondente cadastra apenas membros da sua equipe (perfil Correspondente).");
+    d.correspondenteId = ctx.correspondenteId;
+    d.imobiliariaId = null;
   }
   if (d.imobiliariaId) {
     const ok = await prisma.imobiliaria.findFirst({ where: { id: d.imobiliariaId, empresaId: ctx.empresaId } });
@@ -90,6 +105,7 @@ export async function salvarUsuario(ctx: Contexto, id: string | null, dados: unk
     const atual = await tx.usuario.findFirst({ where: { ...escopoUsuario(ctx), id }, include: { perfis: true } });
     if (!atual) throw new ErroNegocio("Usuário não encontrado ou sem permissão.");
     if (ctx.perfil === "IMOBILIARIA" && atual.perfis.some((p) => p.perfil !== "CORRETOR")) throw new ErroNegocio("Você só edita corretores.");
+    if (ctx.perfil === "CORRESPONDENTE" && atual.perfis.some((p) => p.perfil !== "CORRESPONDENTE")) throw new ErroNegocio("Você só edita membros da equipe do correspondente.");
     if (id === ctx.usuarioId && !d.ativo) throw new ErroNegocio("Você não pode desativar a si mesmo.");
     if (id === ctx.usuarioId && ctx.perfil === "GESTOR" && !d.perfis.includes("GESTOR")) throw new ErroNegocio("Você não pode remover o seu próprio perfil de gestor.");
 

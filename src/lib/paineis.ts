@@ -207,6 +207,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
           ],
         },
         disponibilidade,
+        { titulo: "Equipe", href: `${base}/equipe` },
         { titulo: "Grupos e permissões", href: `${base}/grupos` },
         { titulo: "Simulador", href: `${base}/simulador` },
       ];

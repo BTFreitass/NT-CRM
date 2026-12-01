@@ -41,7 +41,7 @@ export function GerenciarUsuarios({
   imobiliarias,
   correspondentes,
 }: {
-  perfilAtual: "GESTOR" | "COORDENADOR" | "IMOBILIARIA";
+  perfilAtual: "GESTOR" | "COORDENADOR" | "IMOBILIARIA" | "CORRESPONDENTE";
   usuarios: UsuarioLinha[];
   imobiliarias: { id: string; nomeFantasia: string }[];
   correspondentes: { id: string; razaoSocial: string }[];
@@ -50,6 +50,8 @@ export function GerenciarUsuarios({
   const [f, setF] = useState<Form | null>(null);
   const [pendente, startTransition] = useTransition();
   const soCorretor = perfilAtual === "IMOBILIARIA" || perfilAtual === "COORDENADOR";
+  const soCorrespondente = perfilAtual === "CORRESPONDENTE";
+  const perfilRestrito = soCorretor || soCorrespondente;
 
   const novo = (): Form => ({
     id: "",
@@ -59,8 +61,8 @@ export function GerenciarUsuarios({
     creci: "",
     ativo: true,
     imobiliariaId: soCorretor ? (imobiliarias[0]?.id ?? null) : null,
-    correspondenteId: null,
-    perfis: ["CORRETOR"],
+    correspondenteId: soCorrespondente ? (correspondentes[0]?.id ?? null) : null,
+    perfis: soCorrespondente ? ["CORRESPONDENTE"] : ["CORRETOR"],
     senha: "",
   });
 
@@ -81,7 +83,7 @@ export function GerenciarUsuarios({
       <CardContent className="grid gap-3">
         <div className="flex justify-end">
           <Button onClick={() => setF(novo())}>
-            <Plus /> {soCorretor ? "Novo corretor" : "Novo usuário"}
+            <Plus /> {soCorrespondente ? "Novo analista" : soCorretor ? "Novo corretor" : "Novo usuário"}
           </Button>
         </div>
         <div className="overflow-x-auto">
@@ -134,7 +136,9 @@ export function GerenciarUsuarios({
       <Dialog open={!!f} onOpenChange={(o) => !o && setF(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{f?.id ? "Editar usuário" : soCorretor ? "Novo corretor" : "Novo usuário"}</DialogTitle>
+            <DialogTitle>
+              {f?.id ? "Editar usuário" : soCorrespondente ? "Novo analista" : soCorretor ? "Novo corretor" : "Novo usuário"}
+            </DialogTitle>
           </DialogHeader>
           {f && (
             <div className="grid gap-3">
@@ -156,7 +160,7 @@ export function GerenciarUsuarios({
                   <Input id="u-creci" value={f.creci ?? ""} onChange={(e) => setF({ ...f, creci: e.target.value })} />
                 </div>
               </div>
-              {!soCorretor && (
+              {!perfilRestrito && (
                 <>
                   <div className="grid gap-1.5">
                     <Label>Perfis de acesso</Label>
