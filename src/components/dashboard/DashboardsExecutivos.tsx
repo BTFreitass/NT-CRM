@@ -21,14 +21,18 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
+  Award,
   BarChart3,
   Building2,
   Eye,
   EyeOff,
   Flame,
   GripVertical,
+  Landmark,
   Layers,
+  PieChart,
   RotateCcw,
+  ShieldCheck,
   SlidersHorizontal,
   TrendingUp,
   Users,
@@ -54,15 +58,48 @@ interface DadosDashboardExecutivo {
   funil: Array<{ id: string; nome: string; cor: string; quantidade: number; valorEstimado: number }>;
   origens: Array<{ origem: string; quantidade: number; percentual: number }>;
   empreendimentos: Array<{ nome: string; leads: number; reservas: number; vgv: number }>;
+  estoqueUnidades: Array<{ chave: string; nome: string; cor: string; quantidade: number }>;
+  rankingCorretores: Array<{ nome: string; leads: number; vendas: number; vgv: number; conversao: number }>;
+  creditoRepasse: {
+    preTotal: number;
+    preAprovados: number;
+    valorPreAprovado: number;
+    repassesEmAndamento: number;
+    repassesLiquidados: number;
+    valorRepasseEmAndamento: number;
+    valorRepasseLiquidado: number;
+  };
+  saudeSla: {
+    leadsAtivos: number;
+    leadsNoPrazo: number;
+    leadsVencidosSla: number;
+    leadsSemRetorno48h: number;
+    npsScore: number | null;
+    totalRespostasNps: number;
+  };
 }
 
-type WidgetId = "kpis" | "leads_mes" | "vgv_mes" | "funil" | "origens" | "empreendimentos";
+type WidgetId =
+  | "kpis"
+  | "leads_mes"
+  | "vgv_mes"
+  | "funil"
+  | "estoque_donut"
+  | "ranking_corretores"
+  | "credito_repasse"
+  | "saude_sla"
+  | "origens"
+  | "empreendimentos";
 
 const WIDGETS_PADRAO: { id: WidgetId; titulo: string; descricao: string }[] = [
   { id: "kpis", titulo: "Indicadores principais (KPIs)", descricao: "VGV vendido, em negociação, conversão e leads +48h" },
+  { id: "funil", titulo: "Funil Comercial (Qtd + Valor R$)", descricao: "Quantidade e valor estimado por etapa" },
+  { id: "estoque_donut", titulo: "Estoque de Unidades (Rosca)", descricao: "Proporção de disponíveis, reservadas e vendidas" },
+  { id: "ranking_corretores", titulo: "Performance de Corretores", descricao: "VGV, vendas, leads e conversão individual" },
+  { id: "credito_repasse", titulo: "Crédito & Repasses (CCA)", descricao: "Pré-cadastros aprovados e repasses bancários" },
+  { id: "saude_sla", titulo: "Saúde do SLA & NPS", descricao: "Atendimentos no prazo, atrasos e satisfação do cliente" },
   { id: "leads_mes", titulo: "Leads recebidos por mês", descricao: "Gráfico de barras dos últimos 6 meses" },
   { id: "vgv_mes", titulo: "VGV gerado por mês", descricao: "Evolução mensal de reservas e vendas" },
-  { id: "funil", titulo: "Funil Comercial (Qtd + Valor R$)", descricao: "Quantidade e valor estimado por etapa" },
   { id: "origens", titulo: "Leads por Origem", descricao: "Canais que mais geram oportunidades" },
   { id: "empreendimentos", titulo: "Desempenho por Empreendimento", descricao: "Leads, reservas e VGV acumulado por obra" },
 ];
@@ -76,6 +113,26 @@ const PADRAO: ConfigDashboard = {
   ordem: WIDGETS_PADRAO.map((w) => w.id),
   ocultos: [],
 };
+
+function parseConfig(raw: string | null): ConfigDashboard {
+  if (!raw) return PADRAO;
+  try {
+    const parsed = JSON.parse(raw) as Partial<ConfigDashboard>;
+    const validos = new Set<WidgetId>(PADRAO.ordem);
+    const ordem = Array.isArray(parsed.ordem)
+      ? (parsed.ordem.filter((id): id is WidgetId => validos.has(id as WidgetId)) as WidgetId[])
+      : [];
+    for (const id of PADRAO.ordem) {
+      if (!ordem.includes(id)) ordem.push(id);
+    }
+    const ocultos = Array.isArray(parsed.ocultos)
+      ? (parsed.ocultos.filter((id): id is WidgetId => validos.has(id as WidgetId)) as WidgetId[])
+      : [];
+    return { ordem, ocultos };
+  } catch {
+    return PADRAO;
+  }
+}
 
 function WidgetArrastavel({
   id,
@@ -125,26 +182,6 @@ function WidgetArrastavel({
       {children}
     </div>
   );
-}
-
-function parseConfig(raw: string | null): ConfigDashboard {
-  if (!raw) return PADRAO;
-  try {
-    const parsed = JSON.parse(raw) as Partial<ConfigDashboard>;
-    const validos = new Set<WidgetId>(PADRAO.ordem);
-    const ordem = Array.isArray(parsed.ordem)
-      ? (parsed.ordem.filter((id): id is WidgetId => validos.has(id as WidgetId)) as WidgetId[])
-      : [];
-    for (const id of PADRAO.ordem) {
-      if (!ordem.includes(id)) ordem.push(id);
-    }
-    const ocultos = Array.isArray(parsed.ocultos)
-      ? (parsed.ocultos.filter((id): id is WidgetId => validos.has(id as WidgetId)) as WidgetId[])
-      : [];
-    return { ordem, ocultos };
-  } catch {
-    return PADRAO;
-  }
 }
 
 export function DashboardsExecutivos({
@@ -204,10 +241,22 @@ export function DashboardsExecutivos({
     atualizarConfig({ ...config, ordem: arrayMove(config.ordem, oldIdx, newIdx) });
   }
 
-  const { kpis, evolucaoMensal, funil, origens, empreendimentos } = dados;
+  const {
+    kpis,
+    evolucaoMensal,
+    funil,
+    origens,
+    empreendimentos,
+    estoqueUnidades,
+    rankingCorretores,
+    creditoRepasse,
+    saudeSla,
+  } = dados;
   const maxLeadsMes = Math.max(1, ...evolucaoMensal.map((m) => m.leads));
   const maxVgvMes = Math.max(1, ...evolucaoMensal.map((m) => m.vgv));
   const maxEtapa = Math.max(1, ...funil.map((f) => f.quantidade));
+  const maxVgvCorr = Math.max(1, ...rankingCorretores.map((c) => c.vgv));
+  const totalUnidades = estoqueUnidades.reduce((acc, e) => acc + e.quantidade, 0);
 
   const visiveis = config.ordem.filter((id) => !config.ocultos.includes(id));
 
@@ -260,6 +309,197 @@ export function DashboardsExecutivos({
             </Card>
           </div>
         );
+
+      case "estoque_donut": {
+        const raio = 46;
+        const circunferencia = 2 * Math.PI * raio;
+        const segmentos = estoqueUnidades.reduce<
+          Array<{ chave: string; cor: string; dash: number; offset: number }>
+        >((acc, item) => {
+          if (item.quantidade <= 0 || totalUnidades <= 0) return acc;
+          const pct = item.quantidade / totalUnidades;
+          const dash = pct * circunferencia;
+          const offset = acc.reduce((s, x) => s + x.dash, 0);
+          acc.push({ chave: item.chave, cor: item.cor, dash, offset });
+          return acc;
+        }, []);
+
+        return (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <PieChart className="size-4 text-primary" /> Distribuição do Estoque de Unidades (Rosca)
+              </CardTitle>
+              <CardDescription>Visão proporcional de todas as unidades nos empreendimentos ativos.</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-wrap items-center gap-8">
+              <div className="relative flex size-36 items-center justify-center">
+                <svg viewBox="0 0 120 120" className="size-36 -rotate-90">
+                  <circle cx="60" cy="60" r={raio} fill="none" stroke="currentColor" strokeWidth="16" className="text-muted" />
+                  {segmentos.map((seg) => (
+                    <circle
+                      key={seg.chave}
+                      cx="60"
+                      cy="60"
+                      r={raio}
+                      fill="none"
+                      stroke={seg.cor}
+                      strokeWidth="16"
+                      strokeDasharray={`${seg.dash} ${circunferencia}`}
+                      strokeDashoffset={-seg.offset}
+                    />
+                  ))}
+                </svg>
+                <div className="absolute text-center">
+                  <p className="text-xl font-bold tabular-nums">{totalUnidades}</p>
+                  <p className="text-[10px] text-muted-foreground">unidades</p>
+                </div>
+              </div>
+              <div className="grid flex-1 gap-2 sm:grid-cols-2">
+                {estoqueUnidades.map((e) => {
+                  const pct = totalUnidades > 0 ? Math.round((e.quantidade / totalUnidades) * 100) : 0;
+                  return (
+                    <div key={e.chave} className="flex items-center justify-between rounded-lg border px-3 py-2 text-xs">
+                      <span className="flex items-center gap-2 font-medium">
+                        <span className="size-2.5 rounded-full" style={{ background: e.cor }} />
+                        {e.nome}
+                      </span>
+                      <span className="font-semibold tabular-nums">
+                        {e.quantidade} <span className="font-normal text-muted-foreground">({pct}%)</span>
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        );
+      }
+
+      case "ranking_corretores":
+        return (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Award className="size-4 text-primary" /> Performance da Equipe de Corretores
+              </CardTitle>
+              <CardDescription>VGV realizado, volume de vendas, leads e taxa de conversão por corretor.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3">
+              {rankingCorretores.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Sem movimentação de corretores ainda.</p>
+              ) : (
+                rankingCorretores.map((c, idx) => {
+                  const pctBar = Math.max(6, Math.round((c.vgv / maxVgvCorr) * 100));
+                  return (
+                    <div key={c.nome} className="grid gap-1 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="flex items-center gap-2 font-semibold">
+                          <span className="flex size-5 items-center justify-center rounded-full bg-muted text-[10px] font-bold">
+                            {idx + 1}
+                          </span>
+                          {c.nome}
+                        </span>
+                        <div className="flex items-center gap-3 tabular-nums">
+                          <span className="text-muted-foreground">
+                            {c.leads} leads · {c.vendas} venda(s) ({c.conversao}%)
+                          </span>
+                          <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                            {formatarMoeda(c.vgv)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                        <div className="h-full rounded-full bg-primary" style={{ width: `${pctBar}%` }} />
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </CardContent>
+          </Card>
+        );
+
+      case "credito_repasse":
+        return (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Landmark className="size-4 text-primary" /> Pipeline de Crédito &amp; Repasses (Correspondente CCA)
+              </CardTitle>
+              <CardDescription>Acompanhe pré-cadastros aprovados e valores em repasse bancário.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-lg border bg-muted/30 p-3.5">
+                <p className="text-xs text-muted-foreground">Pré-cadastros Aprovados</p>
+                <p className="mt-1 text-xl font-bold">
+                  {creditoRepasse.preAprovados}{" "}
+                  <span className="text-xs font-normal text-muted-foreground">de {creditoRepasse.preTotal} ativos</span>
+                </p>
+                <p className="mt-1 text-xs font-semibold text-primary">
+                  {formatarMoeda(creditoRepasse.valorPreAprovado)}
+                </p>
+              </div>
+              <div className="rounded-lg border bg-muted/30 p-3.5">
+                <p className="text-xs text-muted-foreground">Repasses em Andamento</p>
+                <p className="mt-1 text-xl font-bold">{creditoRepasse.repassesEmAndamento}</p>
+                <p className="mt-1 text-xs font-semibold text-amber-600 dark:text-amber-400">
+                  {formatarMoeda(creditoRepasse.valorRepasseEmAndamento)}
+                </p>
+              </div>
+              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/[0.04] p-3.5">
+                <p className="text-xs text-muted-foreground">Repasses Liquidados</p>
+                <p className="mt-1 text-xl font-bold text-emerald-600 dark:text-emerald-400">
+                  {creditoRepasse.repassesLiquidados}
+                </p>
+                <p className="mt-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                  {formatarMoeda(creditoRepasse.valorRepasseLiquidado)}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        );
+
+      case "saude_sla": {
+        const pctNoPrazo =
+          saudeSla.leadsAtivos > 0 ? Math.round((saudeSla.leadsNoPrazo / saudeSla.leadsAtivos) * 100) : 100;
+        return (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <ShieldCheck className="size-4 text-primary" /> Saúde do SLA &amp; Satisfação (NPS)
+              </CardTitle>
+              <CardDescription>Qualidade do tempo de resposta da equipe e índice de satisfação dos compradores.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-4">
+              <div className="rounded-lg border p-3">
+                <p className="text-xs text-muted-foreground">Atendimento no prazo</p>
+                <p className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">{pctNoPrazo}%</p>
+                <p className="text-[11px] text-muted-foreground">{saudeSla.leadsNoPrazo} de {saudeSla.leadsAtivos} ativos</p>
+              </div>
+              <div className="rounded-lg border p-3">
+                <p className="text-xs text-muted-foreground">SLA vencido</p>
+                <p className="mt-1 text-2xl font-bold text-destructive">{saudeSla.leadsVencidosSla}</p>
+                <p className="text-[11px] text-muted-foreground">precisam de ação imediata</p>
+              </div>
+              <div className="rounded-lg border p-3">
+                <p className="text-xs text-muted-foreground">Parados (+48h)</p>
+                <p className="mt-1 text-2xl font-bold text-amber-600 dark:text-amber-400">{saudeSla.leadsSemRetorno48h}</p>
+                <p className="text-[11px] text-muted-foreground">risco de esfriar</p>
+              </div>
+              <div className="rounded-lg border p-3">
+                <p className="text-xs text-muted-foreground">NPS Pós-venda</p>
+                <p className="mt-1 text-2xl font-bold text-primary">
+                  {saudeSla.npsScore !== null ? saudeSla.npsScore : "—"}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  {saudeSla.totalRespostasNps > 0 ? `${saudeSla.totalRespostasNps} resposta(s)` : "sem pesquisas ainda"}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        );
+      }
 
       case "leads_mes":
         return (
@@ -434,7 +674,7 @@ export function DashboardsExecutivos({
             Dashboards Executivos
           </h1>
           <p className="text-sm text-muted-foreground">
-            Personalize quais blocos deseja ver e segure e arraste para organizar na sua ordem preferida.
+            10 tipos de blocos personalizáveis — escolha o que ver e segure e arraste para reordenar.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -460,7 +700,7 @@ export function DashboardsExecutivos({
           <CardHeader className="pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <CardTitle className="text-sm">Escolher blocos visíveis</CardTitle>
+                <CardTitle className="text-sm">Escolher blocos visíveis ({visiveis.length}/{WIDGETS_PADRAO.length})</CardTitle>
                 <CardDescription className="text-xs">
                   Ative ou desative qualquer gráfico abaixo e arraste os blocos para reorganizar o layout.
                 </CardDescription>
