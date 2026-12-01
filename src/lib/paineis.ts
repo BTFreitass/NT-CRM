@@ -100,6 +100,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
     case "COORDENADOR":
       return [
         { titulo: "Início", href: base },
+        { titulo: "Dashboards", href: `${base}/dashboards` },
         leads,
         preCadastros,
         disponibilidade,
@@ -118,6 +119,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
     case "IMOBILIARIA":
       return [
         { titulo: "Início", href: base },
+        { titulo: "Dashboards", href: `${base}/dashboards` },
         leads,
         preCadastros,
         disponibilidade,
@@ -136,6 +138,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
     case "GESTOR":
       return [
         { titulo: "Início", href: base },
+        { titulo: "Dashboards", href: `${base}/dashboards` },
         {
           titulo: "Leads",
           itens: [

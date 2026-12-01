@@ -5,7 +5,7 @@ import { ErroNegocio } from "@/lib/result";
 import { escopoLead, escopoUsuario, type Contexto } from "@/lib/scope";
 import { PAINEIS } from "@/lib/paineis";
 import { registrarDiferencas, registrarHistorico, listarHistorico } from "@/modules/historico/historico.service";
-import { notificar } from "@/modules/notificacoes/notificacoes.service";
+import { notificar, notificarLideranca } from "@/modules/notificacoes/notificacoes.service";
 import { listarSituacoes, moverLeadNaTransacao } from "@/modules/workflow/workflow.service";
 import { opcoesEmpreendimentos } from "@/modules/empreendimentos/empreendimentos.service";
 import { sortearCorretorNaTransacao } from "@/modules/distribuicao/distribuicao.service";
@@ -105,10 +105,29 @@ export async function listarCorretores(ctx: Contexto) {
   });
 }
 
-/** Quadro kanban: situações ativas e os leads de cada uma (até 100 por coluna). */
+/** Quadro kanban: situações ativas e os leads de cada uma (até 100 por coluna), com valor estimado do imóvel. */
 export async function quadroKanban(ctx: Contexto, filtroBruto: unknown) {
   const f = filtroLeadsSchema.parse(filtroBruto);
-  const situacoes = await listarSituacoes(ctx, "LEAD");
+  const [situacoes, tabelasAtivas] = await Promise.all([
+    listarSituacoes(ctx, "LEAD"),
+    prisma.tabelaPreco.findMany({
+      where: { empresaId: ctx.empresaId, ativa: true },
+      select: {
+        empreendimentoId: true,
+        itens: { select: { valor: true }, orderBy: { valor: "asc" }, take: 1 },
+      },
+    }),
+  ]);
+
+  const menorPrecoPorEmp = new Map<string, number>();
+  for (const t of tabelasAtivas) {
+    const val = Number(t.itens[0]?.valor ?? 0);
+    if (val > 0) {
+      const atual = menorPrecoPorEmp.get(t.empreendimentoId);
+      if (!atual || val < atual) menorPrecoPorEmp.set(t.empreendimentoId, val);
+    }
+  }
+
   const base = whereLeads(ctx, { ...f, situacao: undefined, grupo: undefined });
   const colunas = await Promise.all(
     situacoes.map(async (s) => {
@@ -117,9 +136,20 @@ export async function quadroKanban(ctx: Contexto, filtroBruto: unknown) {
         prisma.lead.findMany({
           where,
           include: {
-            pessoa: { select: { nome: true, telefone: true } },
+            pessoa: { select: { nome: true, telefone: true, rendaFamiliar: true } },
             corretor: { select: { nome: true } },
-            empreendimento: { select: { nome: true } },
+            empreendimento: { select: { id: true, nome: true } },
+            reservas: {
+              where: { distratadaEm: null },
+              select: { valorTotal: true },
+              orderBy: { criadoEm: "desc" },
+              take: 1,
+            },
+            preCadastros: {
+              select: { valorAvaliacao: true, valorFinanciamento: true },
+              orderBy: { criadoEm: "desc" },
+              take: 1,
+            },
           },
           orderBy: { atualizadoEm: "desc" },
           take: 100,
@@ -129,7 +159,7 @@ export async function quadroKanban(ctx: Contexto, filtroBruto: unknown) {
       return { situacao: s, leads, total };
     }),
   );
-  return { colunas, filtro: f };
+  return { colunas, filtro: f, menorPrecoPorEmp };
 }
 
 export async function fichaLead(ctx: Contexto, id: string) {
@@ -259,6 +289,23 @@ export async function criarLead(ctx: Contexto, dados: unknown) {
     if (filaSorteada) {
       await registrarHistorico(tx, ctx, "Lead", lead.id, "roleta", null, filaSorteada);
     }
+    if (corretorFinal && corretorFinal !== ctx.usuarioId) {
+      await notificar(tx, {
+        empresaId: ctx.empresaId,
+        usuarioId: corretorFinal,
+        titulo: "Novo lead atribuído",
+        texto: `${pessoa.nome} (${d.origem})${filaSorteada ? ` · Roleta ${filaSorteada}` : ""}.`,
+        link: `${PAINEIS.CORRETOR.rota}/leads/${lead.id}`,
+      });
+    }
+    await notificarLideranca(tx, {
+      empresaId: ctx.empresaId,
+      excluirIds: [ctx.usuarioId, ...(corretorFinal ? [corretorFinal] : [])],
+      titulo: `Novo lead: ${pessoa.nome}`,
+      texto: `Origem: ${d.origem}${filaSorteada ? ` · Roleta ${filaSorteada}` : ""}.`,
+      linkGestor: `${PAINEIS.GESTOR.rota}/leads/${lead.id}`,
+      linkCoordenador: `${PAINEIS.COORDENADOR.rota}/leads/${lead.id}`,
+    });
     if (corretorFinal && corretorFinal !== ctx.usuarioId) {
       await notificar(tx, {
         empresaId: ctx.empresaId,

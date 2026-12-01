@@ -27,3 +27,43 @@ export async function notificar(
 ) {
   await tx.notificacao.create({ data: dados });
 }
+
+/** Notifica gestores e coordenadores ativos da empresa (evitando duplicar para quem disparou ou já foi notificado). */
+export async function notificarLideranca(
+  tx: Tx,
+  dados: {
+    empresaId: string;
+    excluirIds?: string[];
+    titulo: string;
+    texto: string;
+    linkGestor?: string;
+    linkCoordenador?: string;
+  },
+) {
+  const excluir = new Set((dados.excluirIds ?? []).filter(Boolean));
+  const lideres = await tx.usuario.findMany({
+    where: {
+      empresaId: dados.empresaId,
+      ativo: true,
+      perfis: { some: { perfil: { in: ["GESTOR", "COORDENADOR"] } } },
+    },
+    select: { id: true, perfis: { select: { perfil: true } } },
+  });
+
+  const registros = lideres
+    .filter((u) => !excluir.has(u.id))
+    .map((u) => {
+      const ehGestor = u.perfis.some((p) => p.perfil === "GESTOR");
+      return {
+        empresaId: dados.empresaId,
+        usuarioId: u.id,
+        titulo: dados.titulo,
+        texto: dados.texto,
+        link: ehGestor ? dados.linkGestor : (dados.linkCoordenador ?? dados.linkGestor),
+      };
+    });
+
+  if (registros.length > 0) {
+    await tx.notificacao.createMany({ data: registros });
+  }
+}

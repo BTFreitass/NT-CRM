@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   DndContext,
@@ -15,11 +15,12 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { AlarmClock, MoreVertical } from "lucide-react";
+import { AlarmClock, Calendar, Layers, MoreVertical } from "lucide-react";
 import { toast } from "sonner";
 import type { Perfil } from "@/generated/prisma/enums";
 import { cancelarAction, moverAction } from "@/app/actions/workflow";
 import type { EntidadeWorkflow } from "@/modules/workflow/workflow.service";
+import { formatarMoeda } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -34,6 +35,12 @@ export type CardKanban = {
   dias: number;
   responsavel?: string | null;
   vencido?: boolean;
+  valorImovel?: number | null;
+  parcelaEstimada?: number | null;
+  /** Formato YYYY-MM para filtro e agrupamento mensal no Kanban. */
+  mesChave?: string;
+  /** Rótulo legível do mês, ex.: "Dez/2026". */
+  mesRotulo?: string;
 };
 export type ColunaKanban = { id: string; nome: string; cor: string; cancela: boolean; total: number; itens: CardKanban[] };
 
@@ -45,12 +52,34 @@ const PERGUNTA_CANCELA: Record<EntidadeWorkflow, string> = {
   Comissao: "Motivo do cancelamento da comissão",
 };
 
-function Cartao({ card, href, colunas, onMover, arrastando }: { card: CardKanban; href: string; colunas: ColunaKanban[]; onMover: (para: string) => void; arrastando?: boolean }) {
+function formatarCompacto(valor: number): string {
+  if (valor >= 1_000_000) return `R$ ${(valor / 1_000_000).toFixed(2).replace(".", ",")} M`;
+  if (valor >= 1_000) return `R$ ${Math.round(valor / 1_000)} mil`;
+  return formatarMoeda(valor);
+}
+
+function Cartao({
+  card,
+  href,
+  colunas,
+  onMover,
+  arrastando,
+}: {
+  card: CardKanban;
+  href: string;
+  colunas: ColunaKanban[];
+  onMover: (para: string) => void;
+  arrastando?: boolean;
+}) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: card.id });
   return (
     <div
       ref={setNodeRef}
-      className={cn("rounded-md border bg-card p-2.5 text-sm shadow-xs", isDragging && !arrastando && "opacity-40", arrastando && "rotate-2 shadow-lg")}
+      className={cn(
+        "rounded-md border bg-card p-2.5 text-sm shadow-xs",
+        isDragging && !arrastando && "opacity-40",
+        arrastando && "rotate-2 shadow-lg",
+      )}
       data-testid={`card-${card.titulo}`}
     >
       <div className="flex items-start gap-1">
@@ -63,7 +92,17 @@ function Cartao({ card, href, colunas, onMover, arrastando }: { card: CardKanban
               {l}
             </p>
           ))}
-          <div className="mt-1.5 flex items-center gap-2 text-[11px] text-muted-foreground">
+          {(card.valorImovel || card.parcelaEstimada) && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded bg-muted/60 px-2 py-1 text-[11px]">
+              {card.valorImovel ? (
+                <span className="font-semibold text-foreground">{formatarMoeda(card.valorImovel)}</span>
+              ) : null}
+              {card.parcelaEstimada ? (
+                <span className="text-primary">~{formatarMoeda(card.parcelaEstimada)}/mês</span>
+              ) : null}
+            </div>
+          )}
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
             {card.indicador && <span className="font-semibold">{card.indicador}</span>}
             <span>{card.dias}d</span>
             {card.responsavel && <span className="truncate">· {card.responsavel.split(" ")[0]}</span>}
@@ -94,22 +133,42 @@ function Cartao({ card, href, colunas, onMover, arrastando }: { card: CardKanban
   );
 }
 
-function Coluna({ coluna, children }: { coluna: ColunaKanban; children: React.ReactNode }) {
+function Coluna({
+  coluna,
+  qtdVisivel,
+  somaValor,
+  children,
+}: {
+  coluna: ColunaKanban;
+  qtdVisivel: number;
+  somaValor: number;
+  children: React.ReactNode;
+}) {
   const { setNodeRef, isOver } = useDroppable({ id: coluna.id });
   return (
     <section
       ref={setNodeRef}
-      className={cn("flex w-64 shrink-0 flex-col rounded-lg border bg-muted/40", isOver && "ring-2 ring-primary")}
+      className={cn("flex w-68 shrink-0 flex-col rounded-lg border bg-muted/40", isOver && "ring-2 ring-primary")}
       aria-label={`Coluna ${coluna.nome}`}
       data-testid={`coluna-${coluna.nome}`}
     >
-      <header className="flex items-center gap-2 border-b px-3 py-2" style={{ borderTop: `3px solid ${coluna.cor}`, borderRadius: "0.5rem 0.5rem 0 0" }}>
-        <span className="flex-1 truncate text-sm font-medium">{coluna.nome}</span>
-        <span className="rounded-full bg-background px-2 text-xs tabular-nums" data-testid="contador">
-          {coluna.total}
-        </span>
+      <header
+        className="flex flex-col gap-1 border-b px-3 py-2"
+        style={{ borderTop: `3px solid ${coluna.cor}`, borderRadius: "0.5rem 0.5rem 0 0" }}
+      >
+        <div className="flex items-center gap-2">
+          <span className="flex-1 truncate text-sm font-medium">{coluna.nome}</span>
+          <span className="rounded-full bg-background px-2 text-xs font-semibold tabular-nums" data-testid="contador">
+            {qtdVisivel}
+          </span>
+        </div>
+        {somaValor > 0 && (
+          <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 tabular-nums">
+            Total: {formatarCompacto(somaValor)}
+          </p>
+        )}
       </header>
-      <div className="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto p-2" style={{ maxHeight: "calc(100vh - 16rem)" }}>
+      <div className="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto p-2" style={{ maxHeight: "calc(100vh - 17rem)" }}>
         {children}
       </div>
     </section>
@@ -117,20 +176,46 @@ function Coluna({ coluna, children }: { coluna: ColunaKanban; children: React.Re
 }
 
 /** Kanban genérico gerado pelas situações do workflow (leads, pré-cadastros, reservas). */
-export function QuadroKanban({ perfil, base, rota, entidade, colunas: inicial }: { perfil: Perfil; base: string; rota: string; entidade: EntidadeWorkflow; colunas: ColunaKanban[] }) {
+export function QuadroKanban({
+  perfil,
+  base,
+  rota,
+  entidade,
+  colunas: inicial,
+}: {
+  perfil: Perfil;
+  base: string;
+  rota: string;
+  entidade: EntidadeWorkflow;
+  colunas: ColunaKanban[];
+}) {
   const router = useRouter();
   const [colunas, setColunas] = useState(inicial);
   const [anteriorProps, setAnteriorProps] = useState(inicial);
   if (inicial !== anteriorProps) {
-    // Dados novos do servidor (router.refresh): sincroniza sem remontar o quadro.
     setAnteriorProps(inicial);
     setColunas(inicial);
   }
+  const [mesFiltro, setMesFiltro] = useState<string>("TODOS");
+  const [agruparPorMes, setAgruparPorMes] = useState<boolean>(true);
   const [ativo, setAtivo] = useState<CardKanban | null>(null);
   const [cancela, setCancela] = useState<{ id: string; de: string; para: string } | null>(null);
   const [motivo, setMotivo] = useState("");
   const [, startTransition] = useTransition();
   const sensores = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor));
+
+  // Coleta todos os meses disponíveis nos cards para o filtro mensal
+  const mesesDisponiveis = useMemo(() => {
+    const mapa = new Map<string, string>();
+    for (const col of colunas) {
+      for (const it of col.itens) {
+        if (it.mesChave && it.mesRotulo) mapa.set(it.mesChave, it.mesRotulo);
+      }
+    }
+    return Array.from(mapa.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+  }, [colunas]);
+
+  const mesMaisRecente = mesesDisponiveis[0]?.[0] ?? null;
 
   const colunaDo = (id: string) => colunas.find((c) => c.itens.some((l) => l.id === id));
 
@@ -138,17 +223,27 @@ export function QuadroKanban({ perfil, base, rota, entidade, colunas: inicial }:
     const card = estado.find((c) => c.id === de)?.itens.find((l) => l.id === id);
     if (!card) return estado;
     return estado.map((c) =>
-      c.id === de ? { ...c, total: c.total - 1, itens: c.itens.filter((l) => l.id !== id) } : c.id === para ? { ...c, total: c.total + 1, itens: [card, ...c.itens] } : c,
+      c.id === de
+        ? { ...c, total: c.total - 1, itens: c.itens.filter((l) => l.id !== id) }
+        : c.id === para
+          ? { ...c, total: c.total + 1, itens: [card, ...c.itens] }
+          : c,
     );
   }
 
-  function executar(id: string, de: string, para: string, chamada: () => Promise<{ ok: true } | { ok: false; erro: string }>, sucesso: string) {
+  function executar(
+    id: string,
+    de: string,
+    para: string,
+    chamada: () => Promise<{ ok: true } | { ok: false; erro: string }>,
+    sucesso: string,
+  ) {
     const anterior = colunas;
     setColunas((e) => moverLocal(e, id, de, para));
     startTransition(async () => {
       const r = await chamada();
       if (!r.ok) {
-        setColunas(anterior); // rollback visual
+        setColunas(anterior);
         toast.error(r.erro);
       } else {
         toast.success(sucesso);
@@ -171,46 +266,148 @@ export function QuadroKanban({ perfil, base, rota, entidade, colunas: inicial }:
 
   return (
     <>
+      {mesesDisponiveis.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
+              <Calendar className="size-3.5 text-primary" /> Mês:
+            </span>
+            <button
+              type="button"
+              onClick={() => setMesFiltro("TODOS")}
+              className={cn(
+                "rounded-full px-2.5 py-0.5 font-medium transition-colors",
+                mesFiltro === "TODOS" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Todos
+            </button>
+            {mesesDisponiveis.map(([chave, rotulo]) => (
+              <button
+                key={chave}
+                type="button"
+                onClick={() => setMesFiltro(chave)}
+                className={cn(
+                  "rounded-full px-2.5 py-0.5 font-medium transition-colors",
+                  mesFiltro === chave ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {rotulo}
+              </button>
+            ))}
+          </div>
+          {mesFiltro === "TODOS" && (
+            <button
+              type="button"
+              onClick={() => setAgruparPorMes((v) => !v)}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                agruparPorMes ? "border-primary/40 bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Layers className="size-3.5" />
+              {agruparPorMes ? "Separado por mês: ON" : "Separado por mês: OFF"}
+            </button>
+          )}
+        </div>
+      )}
+
       <DndContext
         sensors={sensores}
-        onDragStart={(e: DragStartEvent) => setAtivo(colunaDo(String(e.active.id))?.itens.find((l) => l.id === e.active.id) ?? null)}
+        onDragStart={(e: DragStartEvent) =>
+          setAtivo(colunaDo(String(e.active.id))?.itens.find((l) => l.id === e.active.id) ?? null)
+        }
         onDragCancel={() => setAtivo(null)}
         onDragEnd={(e: DragEndEvent) => {
           setAtivo(null);
           if (e.over) mover(String(e.active.id), String(e.over.id));
         }}
       >
-        <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-4">
-          {colunas.map((c) => (
-            <Coluna key={c.id} coluna={c}>
-              {c.itens.map((l) => (
-                <Cartao key={l.id} card={l} href={`${base}/${rota}/${l.id}`} colunas={colunas} onMover={(para) => mover(l.id, para)} />
-              ))}
-              {c.total > c.itens.length && <p className="text-center text-xs text-muted-foreground">+{c.total - c.itens.length} na lista</p>}
-            </Coluna>
-          ))}
+        <div className="flex gap-3 overflow-x-auto pb-2">
+          {colunas.map((c) => {
+            const itensFiltrados =
+              mesFiltro === "TODOS" ? c.itens : c.itens.filter((it) => it.mesChave === mesFiltro);
+            const somaValor = itensFiltrados.reduce((acc, it) => acc + (it.valorImovel ?? 0), 0);
+            const qtdVisivel = mesFiltro === "TODOS" ? c.total : itensFiltrados.length;
+
+            // Agrupa por mês quando ativado e há metadados de mês nos cards
+            const deveAgrupar = agruparPorMes && mesFiltro === "TODOS" && itensFiltrados.some((i) => i.mesChave);
+            const grupos = deveAgrupar
+              ? Array.from(
+                  itensFiltrados.reduce((map, it) => {
+                    const k = it.mesChave ?? "0000-00";
+                    const arr = map.get(k) ?? { rotulo: it.mesRotulo ?? "Sem data", itens: [] as CardKanban[] };
+                    arr.itens.push(it);
+                    map.set(k, arr);
+                    return map;
+                  }, new Map<string, { rotulo: string; itens: CardKanban[] }>()),
+                ).sort((a, b) => b[0].localeCompare(a[0]))
+              : null;
+
+            return (
+              <Coluna key={c.id} coluna={c} qtdVisivel={qtdVisivel} somaValor={somaValor}>
+                {itensFiltrados.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-muted-foreground">Vazio</p>
+                ) : grupos ? (
+                  grupos.map(([mesChave, grupo]) => {
+                    const mesAntigo = mesMaisRecente && mesChave < mesMaisRecente && !c.cancela;
+                    return (
+                      <div key={mesChave} className="grid gap-1.5">
+                        <div className="flex items-center justify-between px-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                          <span className={mesAntigo ? "text-amber-500" : ""}>
+                            {grupo.rotulo} ({grupo.itens.length})
+                          </span>
+                          {mesAntigo && <span className="rounded bg-amber-500/15 px-1 text-[9px] text-amber-500">mês anterior</span>}
+                        </div>
+                        {grupo.itens.map((card) => (
+                          <Cartao
+                            key={card.id}
+                            card={card}
+                            href={`${base}/${rota}/${card.id}`}
+                            colunas={colunas}
+                            onMover={(para) => mover(card.id, para)}
+                          />
+                        ))}
+                      </div>
+                    );
+                  })
+                ) : (
+                  itensFiltrados.map((card) => (
+                    <Cartao
+                      key={card.id}
+                      card={card}
+                      href={`${base}/${rota}/${card.id}`}
+                      colunas={colunas}
+                      onMover={(para) => mover(card.id, para)}
+                    />
+                  ))
+                )}
+              </Coluna>
+            );
+          })}
         </div>
-        <DragOverlay>{ativo && <Cartao card={ativo} href="#" colunas={[]} onMover={() => {}} arrastando />}</DragOverlay>
+        <DragOverlay>
+          {ativo && <Cartao card={ativo} href="#" colunas={colunas} onMover={() => {}} arrastando />}
+        </DragOverlay>
       </DndContext>
 
       <Dialog open={!!cancela} onOpenChange={(o) => !o && setCancela(null)}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>{PERGUNTA_CANCELA[entidade]}</DialogTitle>
           </DialogHeader>
-          <Input autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} aria-label="Motivo" />
+          <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Informe o motivo…" autoFocus />
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setCancela(null)}>
-              Cancelar
+            <Button variant="outline" onClick={() => setCancela(null)}>
+              Voltar
             </Button>
             <Button
-              variant="destructive"
               disabled={motivo.trim().length < 3}
               onClick={() => {
                 if (!cancela) return;
                 const { id, de, para } = cancela;
                 setCancela(null);
-                executar(id, de, para, () => cancelarAction(perfil, entidade, id, para, motivo), "Registrado.");
+                executar(id, de, para, () => cancelarAction(perfil, entidade, id, para, motivo), "Cancelamento registrado.");
               }}
             >
               Confirmar

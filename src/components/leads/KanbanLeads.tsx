@@ -7,18 +7,38 @@ import { agoraMs } from "@/lib/datas";
 import { PAINEIS } from "@/lib/paineis";
 import { opcoesLeads, quadroKanban } from "@/modules/leads/leads.service";
 import { podeTransferirLead } from "@/modules/leads/leads.policy";
+import { calcularParcelaEstimada, calcularValorMaximoPorRenda } from "@/modules/match/match.regras";
 import { Button } from "@/components/ui/button";
 import { FiltrosLeads } from "./FiltrosLeads";
 import { planificar } from "./ListaLeads";
 import { QuadroKanban } from "@/components/shared/QuadroKanban";
 
-export async function KanbanLeads({ perfil, searchParams }: { perfil: Perfil; searchParams: Record<string, string | string[] | undefined> }) {
+const MESES_CURTOS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+
+function formatarMes(d: Date): { chave: string; rotulo: string } {
+  const ano = d.getFullYear();
+  const mes = d.getMonth();
+  return {
+    chave: `${ano}-${String(mes + 1).padStart(2, "0")}`,
+    rotulo: `${MESES_CURTOS[mes]}/${ano}`,
+  };
+}
+
+export async function KanbanLeads({
+  perfil,
+  searchParams,
+}: {
+  perfil: Perfil;
+  searchParams: Record<string, string | string[] | undefined>;
+}) {
   const ctx = await exigirContexto(perfil);
   const base = PAINEIS[perfil].rota;
   const filtro = planificar(searchParams);
-  const [{ colunas }, opcoes] = await Promise.all([quadroKanban(ctx, filtro), opcoesLeads(ctx)]);
+  const [{ colunas, menorPrecoPorEmp }, opcoes] = await Promise.all([quadroKanban(ctx, filtro), opcoesLeads(ctx)]);
   const agora = agoraMs();
-  const qs = new URLSearchParams(Object.entries(filtro).filter(([k, v]) => v && k !== "pagina") as [string, string][]).toString();
+  const qs = new URLSearchParams(
+    Object.entries(filtro).filter(([k, v]) => v && k !== "pagina") as [string, string][],
+  ).toString();
 
   return (
     <div className="grid gap-4">
@@ -49,15 +69,29 @@ export async function KanbanLeads({ perfil, searchParams }: { perfil: Perfil; se
           cor: c.situacao.cor,
           cancela: c.situacao.cancela,
           total: c.total,
-          itens: c.leads.map((l) => ({
-            id: l.id,
-            titulo: l.pessoa.nome,
-            linhas: [formatarTelefone(l.pessoa.telefone), l.empreendimento?.nome ?? ""],
-            indicador: `${l.score}%`,
-            responsavel: l.corretor?.nome ?? null,
-            dias: diasDesde(l.criadoEm),
-            vencido: !!l.vencimentoEm && l.vencimentoEm.getTime() < agora,
-          })),
+          itens: c.leads.map((l) => {
+            const valorReserva = l.reservas[0]?.valorTotal ? Number(l.reservas[0].valorTotal) : 0;
+            const valorPre = l.preCadastros[0]?.valorAvaliacao ? Number(l.preCadastros[0].valorAvaliacao) : 0;
+            const valorEmp = l.empreendimento?.id ? (menorPrecoPorEmp.get(l.empreendimento.id) ?? 0) : 0;
+            const valorRenda = l.pessoa.rendaFamiliar ? calcularValorMaximoPorRenda(Number(l.pessoa.rendaFamiliar)) : 0;
+            const valorImovel = valorReserva || valorPre || valorEmp || valorRenda || null;
+            const parcelaEstimada = valorImovel ? calcularParcelaEstimada(valorImovel) : null;
+            const mes = formatarMes(l.criadoEm);
+
+            return {
+              id: l.id,
+              titulo: l.pessoa.nome,
+              linhas: [formatarTelefone(l.pessoa.telefone), l.empreendimento?.nome ?? ""],
+              indicador: `${l.score}%`,
+              responsavel: l.corretor?.nome ?? null,
+              dias: diasDesde(l.criadoEm),
+              vencido: !!l.vencimentoEm && l.vencimentoEm.getTime() < agora,
+              valorImovel,
+              parcelaEstimada,
+              mesChave: mes.chave,
+              mesRotulo: mes.rotulo,
+            };
+          }),
         }))}
       />
     </div>

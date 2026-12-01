@@ -5,7 +5,7 @@ import { ErroNegocio } from "@/lib/result";
 import { escopoComissao, escopoLead, escopoPreCadastro, escopoRepasse, escopoReserva, type Contexto } from "@/lib/scope";
 import { PAINEIS } from "@/lib/paineis";
 import { registrarDiferencas, registrarHistorico } from "@/modules/historico/historico.service";
-import { notificar } from "@/modules/notificacoes/notificacoes.service";
+import { notificar, notificarLideranca } from "@/modules/notificacoes/notificacoes.service";
 import { camposFaltando, documentosFaltando, mensagemCamposFaltando, mensagemDocumentosFaltando } from "./workflow.campos";
 import { aplicarEfeitosReserva } from "@/modules/reservas/reservas.efeitos";
 import { podeConfigurarWorkflow } from "./workflow.policy";
@@ -186,9 +186,27 @@ export async function moverNaTransacao(tx: Tx, ctx: Contexto, entidade: Entidade
     await notificar(tx, {
       empresaId: ctx.empresaId,
       usuarioId: atual.responsavelId,
-      titulo: `${NOME_ENTIDADE[entidade]}: ${destino.nome}`,
+      titulo:
+        ctx.perfil === "CORRESPONDENTE"
+          ? `Correspondente atualizou ${NOME_ENTIDADE[entidade]}: ${destino.nome}`
+          : `${NOME_ENTIDADE[entidade]}: ${destino.nome}`,
       texto: `${atual.nome} saiu de "${atual.situacao.nome}".`,
       link: `${PAINEIS.CORRETOR.rota}/${ROTA_DA_ENTIDADE[entidade]}/${id}`,
+    });
+  }
+
+  // Sempre notifica liderança quando há atualização do correspondente ou mudança em Pré-cadastro/Repasse
+  if (ctx.perfil === "CORRESPONDENTE" || entidade === "PreCadastro" || entidade === "Repasse") {
+    await notificarLideranca(tx, {
+      empresaId: ctx.empresaId,
+      excluirIds: [ctx.usuarioId, ...(atual.responsavelId ? [atual.responsavelId] : [])],
+      titulo:
+        ctx.perfil === "CORRESPONDENTE"
+          ? `Atualização do Correspondente · ${destino.nome}`
+          : `${NOME_ENTIDADE[entidade]}: ${destino.nome}`,
+      texto: `${atual.nome} avançou de "${atual.situacao.nome}" para "${destino.nome}".`,
+      linkGestor: `${PAINEIS.GESTOR.rota}/${ROTA_DA_ENTIDADE[entidade]}/${id}`,
+      linkCoordenador: `${PAINEIS.COORDENADOR.rota}/${ROTA_DA_ENTIDADE[entidade]}/${id}`,
     });
   }
   return { mudou: true };

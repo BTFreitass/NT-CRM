@@ -4,7 +4,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ErroNegocio } from "@/lib/result";
 import { PAINEIS } from "@/lib/paineis";
-import { notificar } from "@/modules/notificacoes/notificacoes.service";
+import { notificar, notificarLideranca } from "@/modules/notificacoes/notificacoes.service";
 import { recalcularScore } from "@/modules/leads/leads.service";
 import { sortearCorretorNaTransacao } from "@/modules/distribuicao/distribuicao.service";
 
@@ -146,6 +146,15 @@ export async function registrarInteresseVitrine(dados: unknown) {
         link: `${PAINEIS.CORRETOR.rota}/leads/${lead.id}`,
       });
     }
+
+    await notificarLideranca(tx, {
+      empresaId: empresa.id,
+      excluirIds: sorteio ? [sorteio.corretorId] : [],
+      titulo: "Novo lead pela Vitrine Pública!",
+      texto: `${pessoa.nome} demonstrou interesse${d.imovelTitulo ? ` em ${d.imovelTitulo}` : ""}.`,
+      linkGestor: `${PAINEIS.GESTOR.rota}/leads/${lead.id}`,
+      linkCoordenador: `${PAINEIS.COORDENADOR.rota}/leads/${lead.id}`,
+    });
 
     return { leadId: lead.id, corretorNome: sorteio?.corretorNome ?? null };
   });

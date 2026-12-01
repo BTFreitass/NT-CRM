@@ -48,7 +48,7 @@ async function participantes(ctx: Contexto, entidade: EntidadeChat, id: string) 
       OR: [
         ...(corretorId ? [{ id: corretorId }] : []),
         ...(correspondenteId ? [{ correspondenteId }] : []),
-        { perfis: { some: { perfil: "GESTOR" as const } } },
+        { perfis: { some: { perfil: { in: ["GESTOR" as const, "COORDENADOR" as const] } } } },
       ],
     },
     select: { id: true, correspondenteId: true, perfis: { select: { perfil: true } } },
@@ -67,7 +67,14 @@ export async function enviarMensagem(ctx: Contexto, entidade: EntidadeChat, enti
     for (const u of usuarios) {
       if (u.id === ctx.usuarioId) continue;
       // Rota do painel em que o destinatário enxerga o registro
-      const perfil = u.id === corretorId ? "CORRETOR" : correspondenteId && u.correspondenteId === correspondenteId ? "CORRESPONDENTE" : "GESTOR";
+      const perfil =
+        u.id === corretorId
+          ? "CORRETOR"
+          : correspondenteId && u.correspondenteId === correspondenteId
+            ? "CORRESPONDENTE"
+            : u.perfis.some((p) => p.perfil === "GESTOR")
+              ? "GESTOR"
+              : "COORDENADOR";
       await notificar(tx, {
         empresaId: ctx.empresaId,
         usuarioId: u.id,
