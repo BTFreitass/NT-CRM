@@ -3,6 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ErroNegocio } from "@/lib/result";
 import type { Contexto } from "@/lib/scope";
+import { obterDefinicaoPlano } from "@/modules/saas/planos.regras";
 import {
   extrairDadosDocumentoHeuristica,
   qualificarMensagemHeuristica,
@@ -10,12 +11,49 @@ import {
   type QualificacaoLeadIA,
 } from "./ia.extrator";
 
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
+
+function inicioMesAtualUTC(): Date {
+  const agora = new Date();
+  return new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), 1, 0, 0, 0));
+}
+
+export interface ConsumoIAMes {
+  planoNome: string;
+  usadasMes: number;
+  limiteMes: number;
+  cotaExcedida: boolean;
+  modelo: string;
+}
+
+/** Calcula o consumo mensal de chamadas generativas (Gemini) da empresa para proteger a margem (fair use). */
+export async function obterConsumoIAMes(empresaId: string): Promise<ConsumoIAMes> {
+  const [empresa, usadasMes] = await Promise.all([
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: { plano: true } }),
+    prisma.analiseIA.count({
+      where: {
+        empresaId,
+        provedor: "GEMINI_API",
+        criadoEm: { gte: inicioMesAtualUTC() },
+      },
+    }),
+  ]);
+  const plano = obterDefinicaoPlano(empresa?.plano ?? "teste");
+  return {
+    planoNome: plano.nome,
+    usadasMes,
+    limiteMes: plano.limiteAnalisesIAMes,
+    cotaExcedida: usadasMes >= plano.limiteAnalisesIAMes,
+    modelo: GEMINI_MODEL,
+  };
+}
+
 async function chamarGeminiJson<T>(prompt: string): Promise<T | null> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
   try {
     const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -39,11 +77,13 @@ export async function analisarAtendimentoLeadIA(ctx: Contexto, mensagem: string)
   const texto = mensagem.trim();
   if (texto.length < 5) throw new ErroNegocio("Informe a mensagem do lead para qualificação.");
 
+  const consumo = await obterConsumoIAMes(ctx.empresaId);
+
   const prompt = `Você é um SDR imobiliário brasileiro. Analise a mensagem abaixo e retorne APENAS JSON com as chaves:
 { "intencao": "COMPRA_IMEDIATA"|"VISITA"|"SIMULACAO"|"DUVIDA", "urgencia": "ALTA"|"MEDIA"|"BAIXA", "tipologiaDesejada": string|null, "rendaEstimada": number|null, "possuiFgts": boolean, "resumo": string, "respostaSugerida": string }
 Mensagem do cliente: """${texto}"""`;
 
-  const viaGemini = await chamarGeminiJson<QualificacaoLeadIA>(prompt);
+  const viaGemini = consumo.cotaExcedida ? null : await chamarGeminiJson<QualificacaoLeadIA>(prompt);
   const provedor = viaGemini ? "GEMINI_API" : "LOCAL_HEURISTICO";
   const resultado = viaGemini ?? qualificarMensagemHeuristica(texto);
 
@@ -58,18 +98,20 @@ Mensagem do cliente: """${texto}"""`;
     },
   });
 
-  return { provedor, resultado };
+  return { provedor, resultado, cotaExcedida: consumo.cotaExcedida };
 }
 
 export async function lerDocumentoIA(ctx: Contexto, textoDocumento: string) {
   const texto = textoDocumento.trim();
   if (texto.length < 10) throw new ErroNegocio("Cole o texto do documento para extração.");
 
+  const consumo = await obterConsumoIAMes(ctx.empresaId);
+
   const prompt = `Extraia os dados cadastrais do documento imobiliário abaixo e retorne APENAS JSON com as chaves:
 { "tipoDocumento": "COMPROVANTE_RENDA"|"EXTRATO_FGTS"|"IDENTIFICACAO"|"COMPROVANTE_RESIDENCIA"|"OUTRO", "nome": string|null, "cpf": string|null, "rendaMensal": number|null, "telefone": string|null, "email": string|null, "dataDetectada": string|null }
 Texto do documento: """${texto}"""`;
 
-  const viaGemini = await chamarGeminiJson<DadosDocumentoIA>(prompt);
+  const viaGemini = consumo.cotaExcedida ? null : await chamarGeminiJson<DadosDocumentoIA>(prompt);
   const provedor = viaGemini ? "GEMINI_API" : "LOCAL_HEURISTICO";
   const resultado = viaGemini ?? extrairDadosDocumentoHeuristica(texto);
 
@@ -84,7 +126,7 @@ Texto do documento: """${texto}"""`;
     },
   });
 
-  return { provedor, resultado };
+  return { provedor, resultado, cotaExcedida: consumo.cotaExcedida };
 }
 
 export async function listarAnalisesIA(ctx: Contexto) {

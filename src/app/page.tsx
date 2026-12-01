@@ -97,8 +97,16 @@ const FAQS = [
     r: "100% isolados. A arquitetura é multi-empresa (multi-tenant) desde a base, com escopo obrigatório por empresa e por perfil, auditoria completa e conformidade com a LGPD.",
   },
   {
+    p: "Como funciona a condição de Clientes Fundadores (10 primeiras imobiliárias)?",
+    r: "As 10 primeiras imobiliárias que assinarem garantem os valores de lançamento (R$ 149 / R$ 349 / R$ 599) congelados por 12 meses inteiros, sem reajuste no primeiro ano e sem fidelidade.",
+  },
+  {
     p: "Tem taxa de implantação ou fidelidade?",
-    r: "Zero taxa de implantação e sem contrato de fidelidade. Você pode fazer upgrade, downgrade ou cancelar a qualquer momento direto pelo painel.",
+    r: "Zero taxa de implantação no modo self-service e sem contrato de fidelidade. Se sua equipe preferir migração assistida e treinamento ao vivo, oferecemos o Setup Assistido opcional por R$ 490 (taxa única).",
+  },
+  {
+    p: "O NT CRM tem robô de IA respondendo no WhatsApp 24/7?",
+    r: "Todos os planos já incluem SDR IA no painel + Match Inteligente + WhatsApp em 1 clique. O módulo opcional SDR IA no WhatsApp 24/7 via API Oficial da Meta (+R$ 149/mês) está em lista prioritária para clientes fundadores.",
   },
   {
     p: "Funciona no celular para corretores na rua e no estande?",
@@ -342,13 +350,35 @@ export default async function Home() {
         {/* Planos */}
         <section id="planos" className="py-18 px-4">
           <div className="mx-auto max-w-6xl">
-            <div className="mb-10 text-center">
+            <div className="mb-8 text-center">
               <Badge variant="outline" className="mb-2">
-                Sem surpresas
+                Condição de Lançamento · Clientes Fundadores
               </Badge>
               <h2 className="text-2xl font-bold sm:text-3xl">Planos transparentes</h2>
-              <p className="mt-2 text-sm text-muted-foreground">Comece grátis por 14 dias e evolua conforme sua equipe cresce.</p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Comece grátis por 14 dias e evolua conforme sua equipe cresce.
+              </p>
             </div>
+
+            {/* Faixa de urgência: 10 primeiras imobiliárias com preço fixo por 1 ano */}
+            <div className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-primary/35 bg-primary/[0.06] px-5 py-4">
+              <div className="flex items-start gap-3">
+                <Sparkles className="mt-0.5 size-5 shrink-0 text-primary" />
+                <div>
+                  <p className="text-sm font-bold text-foreground">
+                    Oferta para as 10 primeiras imobiliárias: preço fixo garantido por 1 ano
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Quem entrar agora trava os valores de lançamento (R$ 149 / R$ 349 / R$ 599) sem reajuste por 12 meses,
+                    sem taxa de setup no self-service e sem fidelidade.
+                  </p>
+                </div>
+              </div>
+              <Button asChild size="sm" className="shrink-0">
+                <Link href="/cadastro">Garantir vaga de fundador</Link>
+              </Button>
+            </div>
+
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               {PLANOS_SAAS.map((p) => {
                 const destaque = p.codigo === "ilimitado";
@@ -364,6 +394,11 @@ export default async function Home() {
                       <p className="pt-2 text-2xl font-bold">
                         {p.valorMensal === 0 ? "Grátis" : `${formatarMoeda(p.valorMensal)}/mês`}
                       </p>
+                      {p.valorMensal > 0 && (
+                        <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                          Preço fixo por 12 meses (10 primeiras)
+                        </p>
+                      )}
                     </CardHeader>
                     <CardContent className="grid gap-4">
                       <ul className="grid gap-1.5 text-xs text-muted-foreground">
@@ -380,6 +415,41 @@ export default async function Home() {
                   </Card>
                 );
               })}
+            </div>
+
+            {/* Serviços e módulos opcionais transparentes */}
+            <div className="mt-6 grid gap-4 md:grid-cols-2">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/30 p-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-semibold">Setup Assistido &amp; Treinamento ao Vivo</p>
+                    <Badge variant="outline" className="text-[10px]">Opcional</Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Prefere não configurar sozinho? Fazemos a migração da sua planilha, tabela de preços e treinamento online da equipe.
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-base font-bold">R$ 490</p>
+                  <p className="text-[11px] text-muted-foreground">taxa única</p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/30 p-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-semibold">Add-on SDR IA no WhatsApp 24/7</p>
+                    <Badge variant="secondary" className="text-[10px]">API Oficial Meta</Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Atendimento automático 24h no WhatsApp oficial da sua imobiliária qualificando leads e agendando visitas. Prioridade para fundadores.
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-base font-bold">+R$ 149/mês</p>
+                  <p className="text-[11px] text-muted-foreground">opcional</p>
+                </div>
+              </div>
             </div>
           </div>
         </section>

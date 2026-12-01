@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { exigirContexto } from "@/lib/auth";
-import { listarAnalisesIA } from "@/modules/ia/ia.service";
+import { listarAnalisesIA, obterConsumoIAMes } from "@/modules/ia/ia.service";
 import { PainelIA } from "./PainelIA";
 
 export const metadata: Metadata = { title: "Assistente de IA" };
 
 export default async function IaGestorPage() {
   const ctx = await exigirContexto("GESTOR");
-  const historico = await listarAnalisesIA(ctx);
+  const [historico, consumo] = await Promise.all([listarAnalisesIA(ctx), obterConsumoIAMes(ctx.empresaId)]);
 
   return (
     <div className="grid gap-4">
@@ -19,6 +19,7 @@ export default async function IaGestorPage() {
       </div>
       <PainelIA
         geminiConfigurado={Boolean(process.env.GEMINI_API_KEY)}
+        consumo={consumo}
         historico={historico.map((h) => ({
           id: h.id,
           tipo: h.tipo,

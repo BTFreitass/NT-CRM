@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Copy, FileScan, Sparkles } from "lucide-react";
+import type { ConsumoIAMes } from "@/modules/ia/ia.service";
 import type { DadosDocumentoIA, QualificacaoLeadIA } from "@/modules/ia/ia.extrator";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,17 +21,20 @@ type HistoricoIAUI = {
 
 export function PainelIA({
   geminiConfigurado,
+  consumo,
   historico,
 }: {
   geminiConfigurado: boolean;
+  consumo: ConsumoIAMes;
   historico: HistoricoIAUI[];
 }) {
   const [pendente, startTransition] = useTransition();
   const [msgLead, setMsgLead] = useState("");
-  const [resLead, setResLead] = useState<{ provedor: string; resultado: QualificacaoLeadIA } | null>(null);
+  const [resLead, setResLead] = useState<{ provedor: string; resultado: QualificacaoLeadIA; cotaExcedida?: boolean } | null>(null);
 
   const [textoDoc, setTextoDoc] = useState("");
-  const [resDoc, setResDoc] = useState<{ provedor: string; resultado: DadosDocumentoIA } | null>(null);
+  const [resDoc, setResDoc] = useState<{ provedor: string; resultado: DadosDocumentoIA; cotaExcedida?: boolean } | null>(null);
+  const pctConsumo = consumo.limiteMes > 0 ? Math.min(100, Math.round((consumo.usadasMes / consumo.limiteMes) * 100)) : 0;
 
   function analisarLead(e: React.FormEvent) {
     e.preventDefault();
@@ -60,11 +64,29 @@ export function PainelIA({
 
   return (
     <div className="grid gap-6">
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <span>Motor ativo:</span>
-        <Badge variant={geminiConfigurado ? "default" : "secondary"}>
-          {geminiConfigurado ? "Gemini API (GEMINI_API_KEY)" : "Modo local inteligente (sem custo — configure GEMINI_API_KEY para IA generativa)"}
-        </Badge>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+          <span>Motor ativo:</span>
+          <Badge variant={geminiConfigurado && !consumo.cotaExcedida ? "default" : "secondary"}>
+            {geminiConfigurado
+              ? consumo.cotaExcedida
+                ? "Modo local (cota mensal Gemini atingida — sem custo extra)"
+                : `Gemini API (${consumo.modelo})`
+              : "Modo local inteligente (sem custo — configure GEMINI_API_KEY para IA generativa)"}
+          </Badge>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-muted-foreground">
+            Franquia IA ({consumo.planoNome}): <strong className="text-foreground">{consumo.usadasMes}</strong> /{" "}
+            {consumo.limiteMes.toLocaleString("pt-BR")} análises no mês
+          </span>
+          <div className="h-2 w-24 overflow-hidden rounded-full bg-muted">
+            <div
+              className={`h-full rounded-full ${consumo.cotaExcedida ? "bg-amber-500" : "bg-primary"}`}
+              style={{ width: `${pctConsumo}%` }}
+            />
+          </div>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">

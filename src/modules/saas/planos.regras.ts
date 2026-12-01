@@ -8,6 +8,7 @@ export type DefinicaoPlano = {
   limiteUsuarios: number;
   limiteLeads: number;
   limiteEmpreendimentos: number;
+  limiteAnalisesIAMes: number;
   destaques: string[];
 };
 
@@ -24,17 +25,19 @@ export const PLANOS_SAAS: DefinicaoPlano[] = [
     limiteUsuarios: 10,
     limiteLeads: 500,
     limiteEmpreendimentos: 5,
-    destaques: ["Até 10 usuários", "Até 500 leads", "Até 5 empreendimentos", "Todos os 6 painéis liberados"],
+    limiteAnalisesIAMes: 30,
+    destaques: ["Até 10 usuários e 500 leads", "Até 5 empreendimentos", "30 análises de IA incluídas", "Todos os 6 painéis liberados"],
   },
   {
     codigo: "starter",
     nome: "Starter",
-    descricao: "Para imobiliárias enxutas em crescimento.",
+    descricao: "Para imobiliárias enxutas em crescimento (100% self-service).",
     valorMensal: 149,
     limiteUsuarios: 15,
     limiteLeads: 2_500,
     limiteEmpreendimentos: 10,
-    destaques: ["Até 15 usuários e 2.500 leads", "Vitrine pública de imóveis inclusa", "Roleta de leads + Webhooks", "WhatsApp 1 clique + Proposta PDF"],
+    limiteAnalisesIAMes: 300,
+    destaques: ["Até 15 usuários e 2.500 leads", "Vitrine pública de imóveis inclusa", "300 análises de IA/mês + Roleta", "WhatsApp 1 clique + Proposta PDF"],
   },
   {
     codigo: "profissional",
@@ -44,7 +47,8 @@ export const PLANOS_SAAS: DefinicaoPlano[] = [
     limiteUsuarios: 50,
     limiteLeads: 15_000,
     limiteEmpreendimentos: 40,
-    destaques: ["Até 50 usuários e 15.000 leads", "Match Inteligente + Metas/Gamificação", "Portal do Cliente + Assistência + IA", "Imóveis Avulsos + XML Portais"],
+    limiteAnalisesIAMes: 1_500,
+    destaques: ["Até 50 usuários e 15.000 leads", "Match Inteligente + Metas/Gamificação", "1.500 análises de IA/mês + Portal Cliente", "Imóveis Avulsos + XML Portais"],
   },
   {
     codigo: "ilimitado",
@@ -54,11 +58,12 @@ export const PLANOS_SAAS: DefinicaoPlano[] = [
     limiteUsuarios: LIMITE_ILIMITADO,
     limiteLeads: LIMITE_ILIMITADO,
     limiteEmpreendimentos: LIMITE_ILIMITADO,
+    limiteAnalisesIAMes: 4_000,
     destaques: [
       "Usuários, leads e obras ilimitados",
       "Site/Vitrine Pública + Match IA + Metas",
-      "Todos os 6 painéis + XML Portais",
-      "Zero taxa de implantação · Suporte VIP",
+      "4.000 análises de IA/mês (uso justo)",
+      "Zero taxa de implantação · Suporte prioritário",
     ],
   },
 ];
