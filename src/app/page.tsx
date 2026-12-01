@@ -4,11 +4,14 @@ import {
   ArrowRight,
   Building2,
   Check,
+  ChevronDown,
   FileSpreadsheet,
   LayoutGrid,
+  MessageCircle,
   ShieldCheck,
   Sparkles,
   Users,
+  X,
 } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { PAINEIS, TODOS_OS_PERFIS } from "@/lib/paineis";
@@ -50,6 +53,56 @@ const RECURSOS = [
     icone: FileSpreadsheet,
     titulo: "Multi-empresa SaaS e Relatórios",
     texto: "Isolamento total de dados, 2FA, importador CSV, relatórios gerenciais exportáveis para Excel e conformidade LGPD.",
+  },
+];
+
+const PASSOS = [
+  {
+    num: "01",
+    titulo: "Crie sua conta em 1 minuto",
+    texto: "Cadastre sua imobiliária ou incorporadora sem cartão de crédito. O sistema já nasce com workflow, contrato padrão e 6 painéis prontos.",
+  },
+  {
+    num: "02",
+    titulo: "Importe sua base e empreendimentos",
+    texto: "Suba seus leads por planilha CSV com deduplicação automática, cadastre suas unidades em lote e ative o feed XML dos portais.",
+  },
+  {
+    num: "03",
+    titulo: "Equipe vendendo no mesmo dia",
+    texto: "Ative a roleta de leads, o plantão PDV, o painel do correspondente e acompanhe VGV, repasses, comissões e pós-venda em tempo real.",
+  },
+];
+
+const COMPARATIVO = [
+  { recurso: "Taxa de implantação / setup", ntcrm: "Grátis (R$ 0)", tradicional: "R$ 2.000 a R$ 8.000+", destaque: true },
+  { recurso: "6 painéis inclusos (Gestor, Corretor, CCA, PDV, Cliente)", ntcrm: "Incluso em todos", tradicional: "Cobrado por módulo" },
+  { recurso: "Lançamentos + Imóveis Avulsos (XML Portais)", ntcrm: "Na mesma plataforma", tradicional: "2 sistemas separados" },
+  { recurso: "Assistente de IA (SDR + leitura de documentos)", ntcrm: "Incluso", tradicional: "Adicional pago à parte" },
+  { recurso: "Plano Ilimitado (usuários, leads e obras)", ntcrm: "R$ 899/mês fixo", tradicional: "R$ 1.500 a R$ 3.500+/mês", destaque: true },
+  { recurso: "Fidelidade ou multa de cancelamento", ntcrm: "Sem fidelidade", tradicional: "Contrato de 12 meses" },
+];
+
+const FAQS = [
+  {
+    p: "Preciso cadastrar cartão de crédito para os 14 dias grátis?",
+    r: "Não. Você cria sua conta em menos de 1 minuto, testa todos os 6 painéis sem custo e só escolhe um plano pago se decidir continuar.",
+  },
+  {
+    p: "Consigo trazer meus leads e clientes de outro CRM ou planilha?",
+    r: "Sim! O NT CRM possui importador nativo de planilhas CSV com modelo pronto, deduplicação automática por CPF/telefone/e-mail e distribuição direto na roleta.",
+  },
+  {
+    p: "Os dados da minha imobiliária ficam isolados de outras empresas?",
+    r: "100% isolados. A arquitetura é multi-empresa (multi-tenant) desde a base, com escopo obrigatório por empresa e por perfil, auditoria completa e conformidade com a LGPD.",
+  },
+  {
+    p: "Tem taxa de implantação ou fidelidade?",
+    r: "Zero taxa de implantação e sem contrato de fidelidade. Você pode fazer upgrade, downgrade ou cancelar a qualquer momento direto pelo painel.",
+  },
+  {
+    p: "Funciona no celular para corretores na rua e no estande?",
+    r: "Sim! O NT CRM é responsivo e instalável como aplicativo (PWA) no Android e iOS, ideal para usar no plantão, visitas ao decorado e atendimento via WhatsApp.",
   },
 ];
 
@@ -160,6 +213,30 @@ export default async function Home() {
           </div>
         </section>
 
+        {/* Como funciona em 3 passos */}
+        <section className="border-b py-16 px-4">
+          <div className="mx-auto max-w-6xl">
+            <div className="mb-10 text-center">
+              <Badge variant="outline" className="mb-2">
+                Implantação imediata
+              </Badge>
+              <h2 className="text-2xl font-bold sm:text-3xl">Comece a operar em 3 passos simples</h2>
+              <p className="mt-2 text-sm text-muted-foreground">Sem semanas de consultoria e sem dor de cabeça para migrar sua equipe.</p>
+            </div>
+            <div className="grid gap-5 md:grid-cols-3">
+              {PASSOS.map((passo) => (
+                <Card key={passo.num} className="relative overflow-hidden">
+                  <CardHeader>
+                    <span className="text-3xl font-black text-primary/20">{passo.num}</span>
+                    <CardTitle className="mt-1 text-base">{passo.titulo}</CardTitle>
+                    <CardDescription className="text-sm leading-relaxed">{passo.texto}</CardDescription>
+                  </CardHeader>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </section>
+
         {/* 6 Painéis */}
         <section id="paineis" className="py-18 px-4">
           <div className="mx-auto max-w-6xl">
@@ -219,6 +296,49 @@ export default async function Home() {
           </div>
         </section>
 
+        {/* Comparativo NT CRM vs CRMs tradicionais */}
+        <section className="py-16 px-4">
+          <div className="mx-auto max-w-5xl">
+            <div className="mb-10 text-center">
+              <Badge variant="outline" className="mb-2">
+                Comparativo transparente
+              </Badge>
+              <h2 className="text-2xl font-bold sm:text-3xl">NT CRM vs. CRMs imobiliários tradicionais</h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Entregue o fluxo completo para sua equipe sem pagar taxa de implantação nem adicionais por módulo.
+              </p>
+            </div>
+            <div className="overflow-x-auto rounded-2xl border bg-card shadow-sm">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b bg-muted/50 text-xs uppercase text-muted-foreground">
+                  <tr>
+                    <th className="px-5 py-3.5">O que você precisa</th>
+                    <th className="px-5 py-3.5 text-primary font-bold">NT CRM</th>
+                    <th className="px-5 py-3.5">CRMs tradicionais (ex.: CV)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {COMPARATIVO.map((linha) => (
+                    <tr key={linha.recurso} className={linha.destaque ? "bg-primary/5" : ""}>
+                      <td className="px-5 py-3.5 font-medium">{linha.recurso}</td>
+                      <td className="px-5 py-3.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Check className="size-4 shrink-0" /> {linha.ntcrm}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5 text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5">
+                          <X className="size-4 shrink-0 text-destructive/70" /> {linha.tradicional}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
         {/* Planos */}
         <section id="planos" className="py-18 px-4">
           <div className="mx-auto max-w-6xl">
@@ -264,8 +384,34 @@ export default async function Home() {
           </div>
         </section>
 
+        {/* FAQ */}
+        <section id="faq" className="border-t bg-muted/30 py-16 px-4">
+          <div className="mx-auto max-w-3xl">
+            <div className="mb-8 text-center">
+              <Badge variant="outline" className="mb-2">
+                Dúvidas frequentes
+              </Badge>
+              <h2 className="text-2xl font-bold sm:text-3xl">Perguntas frequentes</h2>
+            </div>
+            <div className="grid gap-3">
+              {FAQS.map((item) => (
+                <details
+                  key={item.p}
+                  className="group rounded-xl border bg-background px-5 py-4 text-sm transition-colors open:border-primary/40"
+                >
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">
+                    <span>{item.p}</span>
+                    <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                  </summary>
+                  <p className="mt-3 leading-relaxed text-muted-foreground">{item.r}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
         {/* CTA final */}
-        <section className="px-4 pb-16">
+        <section className="px-4 py-16">
           <div
             className="mx-auto max-w-5xl rounded-2xl border border-zinc-800 bg-[#0b0c10] px-6 py-12 text-center text-white shadow-xl"
             style={{
@@ -286,14 +432,32 @@ export default async function Home() {
                 asChild
                 size="lg"
                 variant="outline"
-                className="border-white/15 bg-white/5 text-white hover:bg-white/10 hover:text-white"
+                className="border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 hover:text-emerald-200"
               >
-                <Link href="/login">Acessar minha conta</Link>
+                <a
+                  href={`https://wa.me/${process.env.NEXT_PUBLIC_WHATSAPP_COMERCIAL || "5579999990000"}?text=${encodeURIComponent("Olá! Quero conhecer o NT CRM para minha imobiliária.")}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <MessageCircle className="size-4" /> Falar no WhatsApp
+                </a>
               </Button>
             </div>
           </div>
         </section>
       </main>
+
+      {/* Botão flutuante de WhatsApp comercial */}
+      <a
+        href={`https://wa.me/${process.env.NEXT_PUBLIC_WHATSAPP_COMERCIAL || "5579999990000"}?text=${encodeURIComponent("Olá! Quero conhecer o NT CRM para minha imobiliária.")}`}
+        target="_blank"
+        rel="noreferrer"
+        aria-label="Falar com consultor no WhatsApp"
+        className="fixed right-5 bottom-5 z-50 inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-3 text-xs font-semibold text-white shadow-lg shadow-emerald-900/40 transition-transform hover:scale-105 hover:bg-emerald-700"
+      >
+        <MessageCircle className="size-4" />
+        <span className="hidden sm:inline">Falar no WhatsApp</span>
+      </a>
 
       {/* Rodapé estilo NT Labs */}
       <footer
