@@ -25,7 +25,9 @@ export function Chat({ perfil, entidade, id, usuarioId, iniciais }: { perfil: Pe
     return () => clearInterval(t);
   }, [perfil, entidade, id]);
 
-  useEffect(() => fim.current?.scrollIntoView({ block: "nearest" }), [mensagens.length]);
+  useEffect(() => {
+    fim.current?.scrollIntoView({ block: "nearest" });
+  }, [mensagens.length]);
 
   function enviar() {
     const t = texto.trim();
