@@ -14,6 +14,56 @@ const AJUDA_POR_SUFIXO: Array<{ teste: (path: string) => boolean; ajuda: AjudaTe
     },
   },
   {
+    teste: (p) => p.endsWith("/avaliador"),
+    ajuda: {
+      titulo: "Avaliador de Imóveis (Estudo de Mercado PDF)",
+      resumo: "Calcula o valor sugerido de venda e locação comparando o R$/m² da sua carteira e gera um laudo imprimível.",
+      dica: "Clique em 'Imprimir / Salvar Laudo PDF' para apresentar ao proprietário na reunião de captação.",
+    },
+  },
+  {
+    teste: (p) => p.endsWith("/assinaturas"),
+    ajuda: {
+      titulo: "Assinatura Eletrônica Nativa",
+      resumo: "Gere links seguros para clientes assinarem propostas e contratos pelo celular com auditoria de IP, data e SHA-256.",
+    },
+  },
+  {
+    teste: (p) => p.endsWith("/chaves"),
+    ajuda: {
+      titulo: "Quadro de Chaves",
+      resumo: "Controle em tempo real de retirada e devolução de chaves para visitas, vistorias e fotos.",
+    },
+  },
+  {
+    teste: (p) => p.endsWith("/financeiro"),
+    ajuda: {
+      titulo: "Financeiro Interno (Contas a Pagar / Receber)",
+      resumo: "Controle despesas (tráfego pago, aluguel, equipe), receitas e saldo previsto x realizado da imobiliária.",
+    },
+  },
+  {
+    teste: (p) => p.endsWith("/indices"),
+    ajuda: {
+      titulo: "Índices de Reajuste (INCC · IPCA · IGP-M)",
+      resumo: "Cadastre índices mensais e calcule a correção acumulada de parcelas de obra ou contratos de aluguel.",
+    },
+  },
+  {
+    teste: (p) => p.endsWith("/seguros"),
+    ajuda: {
+      titulo: "Seguros Imobiliários",
+      resumo: "Gerencie apólices e cotações de Seguro Fiança, Incêndio e Habitacional com controle de vigência.",
+    },
+  },
+  {
+    teste: (p) => p.endsWith("/treinamentos"),
+    ajuda: {
+      titulo: "Academia & Treinamentos",
+      resumo: "Biblioteca interna de vídeos curtos e playbooks comerciais para treinar novos corretores.",
+    },
+  },
+  {
     teste: (p) => p.endsWith("/dashboards"),
     ajuda: {
       titulo: "Dashboards Executivos",

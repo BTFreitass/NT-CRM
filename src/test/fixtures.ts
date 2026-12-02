@@ -73,6 +73,13 @@ export async function limparCenario(c: Cenario) {
   const where = { empresaId: { in: ids } };
   await prisma.metaComercial.deleteMany({ where });
   await prisma.grupoPermissao.deleteMany({ where });
+  await prisma.chaveMovimentacao.deleteMany({ where });
+  await prisma.lancamentoFinanceiro.deleteMany({ where });
+  await prisma.assinaturaDocumento.deleteMany({ where });
+  await prisma.indiceReajuste.deleteMany({ where });
+  await prisma.seguroImobiliario.deleteMany({ where });
+  await prisma.treinamentoVideo.deleteMany({ where });
+  await prisma.envioDocumentoToken.deleteMany({ where });
   await prisma.imovelAvulso.deleteMany({ where });
   await prisma.comunicado.deleteMany({ where });
   await prisma.materialEmpreendimento.deleteMany({ where });

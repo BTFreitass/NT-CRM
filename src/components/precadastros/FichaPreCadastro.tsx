@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Chat } from "@/components/shared/Chat";
 import { mensagensParaChat } from "@/modules/mensagens/mensagens.service";
 import { FormsPreCadastro } from "./FormsPreCadastro";
+import { BotaoLinkDocumentos } from "./BotaoLinkDocumentos";
 
 const n = (v: unknown) => (v === null || v === undefined ? "" : String(Number(v)).replace(".", ","));
 
@@ -42,8 +43,11 @@ export async function FichaPreCadastro({ perfil, id }: { perfil: Perfil; id: str
                 <span className="text-muted-foreground">desde {formatarData(pc.criadoEm)}</span>
               </div>
             </div>
-            <div className="w-64">
-              <SeletorSituacao perfil={perfil} entidade="PreCadastro" id={pc.id} atual={pc.situacaoId} situacoes={f.situacoes} bloqueado={encerrado} />
+            <div className="flex flex-col items-end gap-2">
+              <div className="w-64">
+                <SeletorSituacao perfil={perfil} entidade="PreCadastro" id={pc.id} atual={pc.situacaoId} situacoes={f.situacoes} bloqueado={encerrado} />
+              </div>
+              {!encerrado && <BotaoLinkDocumentos perfil={perfil} preCadastroId={pc.id} />}
             </div>
           </div>
           <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">

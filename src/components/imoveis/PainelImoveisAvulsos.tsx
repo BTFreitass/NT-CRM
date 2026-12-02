@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
-import { Copy, Home, Plus, Rss } from "lucide-react";
+import { CheckSquare, Copy, Home, Plus, Rss, Scale, Sparkles, Square } from "lucide-react";
 import type { FinalidadeImovel, StatusImovelAvulso } from "@/generated/prisma/enums";
 import { formatarMoeda } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { alterarStatusImovelAction, criarImovelAvulsoAction } from "@/app/gestor/imoveis/actions";
+import { alterarStatusImovelAction, criarImovelAvulsoAction, gerarDescricaoImovelIaAction } from "@/app/gestor/imoveis/actions";
 
 export type ImovelUI = {
   id: string;
@@ -55,7 +56,55 @@ export function PainelImoveisAvulsos({
   const [cidade, setCidade] = useState("Aracaju");
   const [uf, setUf] = useState("SE");
   const [proprietarioNome, setProprietarioNome] = useState("");
+  const [descricao, setDescricao] = useState("");
   const [publicarPortais, setPublicarPortais] = useState(true);
+  const [gerandoIa, setGerandoIa] = useState(false);
+  const [filtroRapido, setFiltroRapido] = useState<"TODOS" | "VENDA" | "LOCACAO" | "MCMV" | "PORTAIS" | "INATIVOS">("TODOS");
+  const [selecionados, setSelecionados] = useState<string[]>([]);
+
+  const imoveisFiltrados = useMemo(() => {
+    return imoveis.filter((im) => {
+      if (filtroRapido === "VENDA") return im.finalidade === "VENDA" || im.finalidade === "AMBOS";
+      if (filtroRapido === "LOCACAO") return im.finalidade === "LOCACAO" || im.finalidade === "AMBOS";
+      if (filtroRapido === "MCMV") return Boolean(im.valorVenda && im.valorVenda <= 350_000);
+      if (filtroRapido === "PORTAIS") return im.publicarPortais;
+      if (filtroRapido === "INATIVOS") return im.status === "INATIVO";
+      return true;
+    });
+  }, [imoveis, filtroRapido]);
+
+  function toggleComparar(id: string) {
+    setSelecionados((cur) => {
+      if (cur.includes(id)) return cur.filter((x) => x !== id);
+      if (cur.length >= 3) return cur;
+      return [...cur, id];
+    });
+  }
+
+  async function gerarComIA() {
+    if (!titulo.trim() || !bairro.trim()) {
+      toast.error("Preencha pelo menos o título e o bairro antes de gerar com IA.");
+      return;
+    }
+    setGerandoIa(true);
+    const res = await gerarDescricaoImovelIaAction({
+      titulo,
+      tipo,
+      finalidade,
+      bairro,
+      cidade,
+      uf,
+      quartos: Number(quartos) || 0,
+      vagas: Number(vagas) || 0,
+      areaUtil: Number(areaUtil) || undefined,
+      valorVenda: Number(valorVenda) || undefined,
+      valorLocacao: Number(valorLocacao) || undefined,
+    });
+    setGerandoIa(false);
+    if (!res.ok) return void toast.error(res.erro);
+    setDescricao(res.data.descricao);
+    toast.success("Descrição gerada com IA!");
+  }
 
   function copiarFeedXml() {
     const url = `${window.location.origin}/api/portais/xml/${slug}`;
@@ -80,6 +129,7 @@ export function PainelImoveisAvulsos({
         cidade,
         uf,
         proprietarioNome,
+        descricao,
         publicarPortais,
       });
       if (!r.ok) return void toast.error(r.erro);
@@ -90,6 +140,7 @@ export function PainelImoveisAvulsos({
       setValorLocacao("");
       setBairro("");
       setProprietarioNome("");
+      setDescricao("");
     });
   }
 
@@ -190,6 +241,26 @@ export function PainelImoveisAvulsos({
                 </div>
               </div>
               <div className="grid gap-1">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs">Descrição para Vitrine e Portais</Label>
+                  <button
+                    type="button"
+                    disabled={gerandoIa}
+                    onClick={gerarComIA}
+                    className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary hover:bg-primary/20"
+                  >
+                    <Sparkles className="size-3" /> {gerandoIa ? "Gerando…" : "Gerar com IA"}
+                  </button>
+                </div>
+                <textarea
+                  rows={3}
+                  value={descricao}
+                  onChange={(e) => setDescricao(e.target.value)}
+                  placeholder="Clique em 'Gerar com IA' para criar um texto vendedor pronto para ZAP/VivaReal/OLX…"
+                  className="w-full rounded-md border bg-background px-3 py-2 text-xs"
+                />
+              </div>
+              <div className="grid gap-1">
                 <Label className="text-xs">Proprietário (opcional)</Label>
                 <Input value={proprietarioNome} onChange={(e) => setProprietarioNome(e.target.value)} placeholder="Nome do proprietário" />
               </div>
@@ -205,25 +276,74 @@ export function PainelImoveisAvulsos({
         </Card>
 
         <div className="grid gap-3 lg:col-span-7 content-start">
-          {imoveis.length === 0 ? (
+          {/* Chips rápidos de curadoria + Comparador em lote */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-xs">
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  ["TODOS", `Todos (${imoveis.length})`],
+                  ["VENDA", "Venda"],
+                  ["LOCACAO", "Locação"],
+                  ["MCMV", "Apto MCMV (≤ 350k)"],
+                  ["PORTAIS", "XML Portais"],
+                  ["INATIVOS", "Pendentes / Inativos"],
+                ] as const
+              ).map(([k, rotulo]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setFiltroRapido(k)}
+                  className={`rounded-full px-2.5 py-0.5 font-medium transition-colors ${
+                    filtroRapido === k ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {rotulo}
+                </button>
+              ))}
+            </div>
+            {selecionados.length >= 2 && slug && (
+              <Button asChild size="sm" className="h-7 gap-1 text-xs">
+                <Link
+                  href={`/comparar/${slug}?itens=${encodeURIComponent(selecionados.map((id) => `AVULSO:${id}`).join(","))}`}
+                  target="_blank"
+                >
+                  <Scale className="size-3.5" /> Comparar ({selecionados.length})
+                </Link>
+              </Button>
+            )}
+          </div>
+
+          {imoveisFiltrados.length === 0 ? (
             <Card>
-              <CardContent className="py-10 text-center text-sm text-muted-foreground">Nenhum imóvel avulso cadastrado.</CardContent>
+              <CardContent className="py-10 text-center text-sm text-muted-foreground">Nenhum imóvel encontrado neste filtro.</CardContent>
             </Card>
           ) : (
-            imoveis.map((im) => (
-              <Card key={im.id}>
+            imoveisFiltrados.map((im) => {
+              const marcado = selecionados.includes(im.id);
+              return (
+              <Card key={im.id} className={marcado ? "border-primary ring-1 ring-primary/30" : ""}>
                 <CardContent className="grid gap-2 py-4 text-sm">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <p className="font-semibold flex items-center gap-2">
-                        <Home className="size-4 text-primary" />
-                        <span className="font-mono text-xs text-muted-foreground">{im.codigo}</span>
-                        {im.titulo}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {im.tipo} · {im.bairro}, {im.cidade}/{im.uf} · {im.quartos} qts · {im.vagas} vaga(s)
-                        {im.areaUtil ? ` · ${im.areaUtil} m²` : ""}
-                      </p>
+                    <div className="flex items-start gap-2">
+                      <button
+                        type="button"
+                        onClick={() => toggleComparar(im.id)}
+                        title="Selecionar para comparar lado a lado (2 a 3 imóveis)"
+                        className="mt-0.5 text-muted-foreground hover:text-primary"
+                      >
+                        {marcado ? <CheckSquare className="size-4 text-primary" /> : <Square className="size-4" />}
+                      </button>
+                      <div>
+                        <p className="font-semibold flex items-center gap-2">
+                          <Home className="size-4 text-primary" />
+                          <span className="font-mono text-xs text-muted-foreground">{im.codigo}</span>
+                          {im.titulo}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {im.tipo} · {im.bairro}, {im.cidade}/{im.uf} · {im.quartos} qts · {im.vagas} vaga(s)
+                          {im.areaUtil ? ` · ${im.areaUtil} m²` : ""}
+                        </p>
+                      </div>
                     </div>
                     <div className="flex items-center gap-1.5">
                       {im.publicarPortais && <Badge variant="outline">XML Portais</Badge>}
@@ -257,7 +377,8 @@ export function PainelImoveisAvulsos({
                   </div>
                 </CardContent>
               </Card>
-            ))
+              );
+            })
           )}
         </div>
       </div>

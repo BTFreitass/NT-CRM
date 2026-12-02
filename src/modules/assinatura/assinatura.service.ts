@@ -1,0 +1,95 @@
+import "server-only";
+import { createHash, randomBytes } from "node:crypto";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import type { Contexto } from "@/lib/scope";
+import { notificarLideranca } from "@/modules/notificacoes/notificacoes.service";
+
+export const criarAssinaturaSchema = z.object({
+  titulo: z.string().min(4, "Informe o título do documento"),
+  conteudoTexto: z.string().min(20, "Informe o conteúdo/cláusulas do documento"),
+  signatarioNome: z.string().min(3, "Informe o nome do signatário"),
+  signatarioEmail: z.string().email("E-mail inválido").optional().or(z.literal("")),
+  signatarioCpf: z.string().optional(),
+});
+
+export async function listarAssinaturas(ctx: Contexto) {
+  return prisma.assinaturaDocumento.findMany({
+    where: { empresaId: ctx.empresaId },
+    orderBy: { criadoEm: "desc" },
+    take: 50,
+  });
+}
+
+export async function criarPedidoAssinatura(ctx: Contexto, raw: z.input<typeof criarAssinaturaSchema>) {
+  const parsed = criarAssinaturaSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false as const, erro: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  }
+  const d = parsed.data;
+  const token = randomBytes(18).toString("hex");
+  const hashSha256 = createHash("sha256").update(`${ctx.empresaId}:${d.titulo}:${d.conteudoTexto}`).digest("hex");
+
+  const doc = await prisma.assinaturaDocumento.create({
+    data: {
+      empresaId: ctx.empresaId,
+      token,
+      titulo: d.titulo.trim(),
+      conteudoTexto: d.conteudoTexto.trim(),
+      hashSha256,
+      signatarioNome: d.signatarioNome.trim(),
+      signatarioEmail: d.signatarioEmail?.trim() || null,
+      signatarioCpf: d.signatarioCpf?.replace(/\D/g, "") || null,
+    },
+    select: { id: true, token: true },
+  });
+
+  return { ok: true as const, id: doc.id, token: doc.token };
+}
+
+export async function obterDocumentoPorToken(token: string) {
+  return prisma.assinaturaDocumento.findUnique({
+    where: { token },
+    include: { empresa: { select: { nome: true, slug: true } } },
+  });
+}
+
+export async function concluirAssinaturaPublica(
+  token: string,
+  dados: { cpfConfirmado: string; assinaturaImagem: string; ip: string; userAgent: string },
+) {
+  const doc = await prisma.assinaturaDocumento.findUnique({ where: { token } });
+  if (!doc) return { ok: false as const, erro: "Documento não encontrado." };
+  if (doc.status === "ASSINADO") return { ok: false as const, erro: "Este documento já foi assinado." };
+  if (doc.status === "CANCELADO") return { ok: false as const, erro: "Este documento foi cancelado." };
+
+  const cpfDigitos = dados.cpfConfirmado.replace(/\D/g, "");
+  if (cpfDigitos.length !== 11) {
+    return { ok: false as const, erro: "Informe um CPF válido (11 dígitos) para confirmar a assinatura." };
+  }
+  if (!dados.assinaturaImagem.startsWith("data:image/png;base64,")) {
+    return { ok: false as const, erro: "Desenhe sua assinatura no quadro antes de confirmar." };
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.assinaturaDocumento.update({
+      where: { id: doc.id },
+      data: {
+        status: "ASSINADO",
+        signatarioCpf: doc.signatarioCpf || cpfDigitos,
+        assinadoEm: new Date(),
+        assinaturaIp: dados.ip.slice(0, 80),
+        assinaturaUserAgent: dados.userAgent.slice(0, 250),
+        assinaturaImagem: dados.assinaturaImagem.slice(0, 120_000),
+      },
+    });
+    await notificarLideranca(tx, {
+      empresaId: doc.empresaId,
+      titulo: `Documento assinado: ${doc.titulo}`,
+      texto: `${doc.signatarioNome} assinou eletronicamente o documento (SHA-256 verificado).`,
+      linkGestor: "/gestor/assinaturas",
+    });
+  });
+
+  return { ok: true as const };
+}

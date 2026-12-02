@@ -60,6 +60,13 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
             { titulo: "Materiais e avisos", href: `${base}/materiais` },
           ]
         : []),
+      ...(perfil === "GESTOR" || perfil === "CORRETOR"
+        ? [
+            { titulo: "Avaliador de imóveis (PDF)", href: `${base}/avaliador` },
+            { titulo: "Quadro de chaves", href: `${base}/chaves` },
+            { titulo: "Academia e treinamentos", href: `${base}/treinamentos` },
+          ]
+        : []),
     ],
   };
   const agenda: ItemMenu = { titulo: "Agenda", href: `${base}/agenda` };
@@ -164,6 +171,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
             { titulo: "Reservas (kanban)", href: `${base}/reservas/kanban` },
             { titulo: "Tabelas de preço", href: `${base}/tabelas-preco` },
             { titulo: "Modelos de contrato", href: `${base}/contratos/modelos` },
+            { titulo: "Assinatura eletrônica", href: `${base}/assinaturas` },
             { titulo: "Plantão / PDV", href: `${base}/plantao` },
             { titulo: "Metas e gamificação", href: `${base}/metas` },
           ],
@@ -176,6 +184,9 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
             { titulo: "Comissões", href: `${base}/comissoes` },
             { titulo: "Regras de comissão", href: `${base}/comissoes/regras` },
             { titulo: "Lotes de pagamento", href: `${base}/comissoes/lotes` },
+            { titulo: "Financeiro interno", href: `${base}/financeiro` },
+            { titulo: "Índices (INCC/IPCA/IGP-M)", href: `${base}/indices` },
+            { titulo: "Seguros imobiliários", href: `${base}/seguros` },
             { titulo: "Assistência técnica", href: `${base}/pos-venda/assistencia` },
             { titulo: "Pesquisas (NPS)", href: `${base}/pos-venda/pesquisas` },
           ],

@@ -60,6 +60,7 @@ interface DadosDashboardExecutivo {
   empreendimentos: Array<{ nome: string; leads: number; reservas: number; vgv: number }>;
   estoqueUnidades: Array<{ chave: string; nome: string; cor: string; quantidade: number }>;
   rankingCorretores: Array<{ nome: string; leads: number; vendas: number; vgv: number; conversao: number }>;
+  qualidadeLeads: Array<{ classe: string; cor: string; quantidade: number; percentual: number }>;
   creditoRepasse: {
     preTotal: number;
     preAprovados: number;
@@ -83,7 +84,9 @@ type WidgetId =
   | "kpis"
   | "leads_mes"
   | "vgv_mes"
+  | "linhas_comparativo"
   | "funil"
+  | "qualidade_leads"
   | "estoque_donut"
   | "ranking_corretores"
   | "credito_repasse"
@@ -91,27 +94,33 @@ type WidgetId =
   | "origens"
   | "empreendimentos";
 
-const WIDGETS_PADRAO: { id: WidgetId; titulo: string; descricao: string }[] = [
-  { id: "kpis", titulo: "Indicadores principais (KPIs)", descricao: "VGV vendido, em negociação, conversão e leads +48h" },
-  { id: "funil", titulo: "Funil Comercial (Qtd + Valor R$)", descricao: "Quantidade e valor estimado por etapa" },
-  { id: "estoque_donut", titulo: "Estoque de Unidades (Rosca)", descricao: "Proporção de disponíveis, reservadas e vendidas" },
-  { id: "ranking_corretores", titulo: "Performance de Corretores", descricao: "VGV, vendas, leads e conversão individual" },
-  { id: "credito_repasse", titulo: "Crédito & Repasses (CCA)", descricao: "Pré-cadastros aprovados e repasses bancários" },
-  { id: "saude_sla", titulo: "Saúde do SLA & NPS", descricao: "Atendimentos no prazo, atrasos e satisfação do cliente" },
-  { id: "leads_mes", titulo: "Leads recebidos por mês", descricao: "Gráfico de barras dos últimos 6 meses" },
-  { id: "vgv_mes", titulo: "VGV gerado por mês", descricao: "Evolução mensal de reservas e vendas" },
-  { id: "origens", titulo: "Leads por Origem", descricao: "Canais que mais geram oportunidades" },
-  { id: "empreendimentos", titulo: "Desempenho por Empreendimento", descricao: "Leads, reservas e VGV acumulado por obra" },
+type AbaDashboard = "TODOS" | "CRM" | "GERENCIAL" | "CREDITO";
+
+const WIDGETS_PADRAO: { id: WidgetId; titulo: string; aba: Exclude<AbaDashboard, "TODOS">; larguraPadrao: 1 | 2 }[] = [
+  { id: "kpis", titulo: "Indicadores principais (KPIs)", aba: "GERENCIAL", larguraPadrao: 2 },
+  { id: "funil", titulo: "Funil Comercial (Qtd + Valor R$)", aba: "CRM", larguraPadrao: 2 },
+  { id: "qualidade_leads", titulo: "Classificação de Qualidade dos Leads", aba: "CRM", larguraPadrao: 1 },
+  { id: "saude_sla", titulo: "Saúde do SLA & NPS", aba: "CRM", larguraPadrao: 1 },
+  { id: "linhas_comparativo", titulo: "Evolução Comparativa (Linhas: Leads x Vendas)", aba: "GERENCIAL", larguraPadrao: 2 },
+  { id: "estoque_donut", titulo: "Estoque de Unidades (Rosca)", aba: "CREDITO", larguraPadrao: 1 },
+  { id: "credito_repasse", titulo: "Crédito & Repasses (CCA)", aba: "CREDITO", larguraPadrao: 1 },
+  { id: "ranking_corretores", titulo: "Performance de Corretores", aba: "GERENCIAL", larguraPadrao: 1 },
+  { id: "origens", titulo: "Leads por Origem", aba: "CRM", larguraPadrao: 1 },
+  { id: "leads_mes", titulo: "Leads recebidos por mês", aba: "CRM", larguraPadrao: 1 },
+  { id: "vgv_mes", titulo: "VGV gerado por mês", aba: "GERENCIAL", larguraPadrao: 1 },
+  { id: "empreendimentos", titulo: "Desempenho por Empreendimento", aba: "CREDITO", larguraPadrao: 2 },
 ];
 
 type ConfigDashboard = {
   ordem: WidgetId[];
   ocultos: WidgetId[];
+  larguras?: Partial<Record<WidgetId, 1 | 2>>;
 };
 
 const PADRAO: ConfigDashboard = {
   ordem: WIDGETS_PADRAO.map((w) => w.id),
   ocultos: [],
+  larguras: Object.fromEntries(WIDGETS_PADRAO.map((w) => [w.id, w.larguraPadrao])) as Partial<Record<WidgetId, 1 | 2>>,
 };
 
 function parseConfig(raw: string | null): ConfigDashboard {
@@ -128,7 +137,8 @@ function parseConfig(raw: string | null): ConfigDashboard {
     const ocultos = Array.isArray(parsed.ocultos)
       ? (parsed.ocultos.filter((id): id is WidgetId => validos.has(id as WidgetId)) as WidgetId[])
       : [];
-    return { ordem, ocultos };
+    const larguras = { ...PADRAO.larguras, ...(parsed.larguras ?? {}) };
+    return { ordem, ocultos, larguras };
   } catch {
     return PADRAO;
   }
@@ -137,11 +147,15 @@ function parseConfig(raw: string | null): ConfigDashboard {
 function WidgetArrastavel({
   id,
   editando,
+  largura,
+  onAlternarLargura,
   onOcultar,
   children,
 }: {
   id: WidgetId;
   editando: boolean;
+  largura: 1 | 2;
+  onAlternarLargura: () => void;
   onOcultar: () => void;
   children: React.ReactNode;
 }) {
@@ -155,12 +169,12 @@ function WidgetArrastavel({
     <div
       ref={setNodeRef}
       style={style}
-      className={`relative transition-shadow ${isDragging ? "z-30 opacity-85 shadow-xl" : ""} ${
-        editando ? "rounded-xl ring-1 ring-primary/40 ring-offset-2 ring-offset-background" : ""
-      }`}
+      className={`relative transition-shadow ${largura === 2 ? "lg:col-span-2" : "lg:col-span-1"} ${
+        isDragging ? "z-30 opacity-85 shadow-xl" : ""
+      } ${editando ? "rounded-xl ring-1 ring-primary/40 ring-offset-2 ring-offset-background" : ""}`}
     >
       {editando && (
-        <div className="mb-1.5 flex items-center justify-between rounded-t-lg bg-primary/10 px-3 py-1.5 text-xs">
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 rounded-t-lg bg-primary/10 px-3 py-1.5 text-xs">
           <button
             type="button"
             className="inline-flex cursor-grab items-center gap-1.5 font-semibold text-primary active:cursor-grabbing touch-none"
@@ -168,15 +182,24 @@ function WidgetArrastavel({
             {...listeners}
           >
             <GripVertical className="size-4" />
-            Segure e arraste para reordenar
+            Arrastar
           </button>
-          <button
-            type="button"
-            onClick={onOcultar}
-            className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-muted-foreground hover:bg-background hover:text-foreground"
-          >
-            <EyeOff className="size-3.5" /> Ocultar
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onAlternarLargura}
+              className="rounded border bg-background px-2 py-0.5 text-[11px] font-medium hover:border-primary"
+            >
+              {largura === 2 ? "Largura: 2 cols" : "Largura: 1 col"}
+            </button>
+            <button
+              type="button"
+              onClick={onOcultar}
+              className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-muted-foreground hover:bg-background hover:text-foreground"
+            >
+              <EyeOff className="size-3.5" /> Ocultar
+            </button>
+          </div>
         </div>
       )}
       {children}
@@ -193,6 +216,7 @@ export function DashboardsExecutivos({
 }) {
   const storageKey = `ntcrm_dashboard_cfg_${base}`;
   const [editando, setEditando] = useState(false);
+  const [abaAtiva, setAbaAtiva] = useState<AbaDashboard>("TODOS");
 
   const rawSalvo = useSyncExternalStore(
     (onChange) => {
@@ -226,6 +250,14 @@ export function DashboardsExecutivos({
     });
   }
 
+  function alternarLargura(id: WidgetId) {
+    const atual = config.larguras?.[id] ?? 1;
+    atualizarConfig({
+      ...config,
+      larguras: { ...(config.larguras ?? {}), [id]: atual === 2 ? 1 : 2 },
+    });
+  }
+
   const sensores = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
@@ -249,6 +281,7 @@ export function DashboardsExecutivos({
     empreendimentos,
     estoqueUnidades,
     rankingCorretores,
+    qualidadeLeads,
     creditoRepasse,
     saudeSla,
   } = dados;
@@ -258,10 +291,92 @@ export function DashboardsExecutivos({
   const maxVgvCorr = Math.max(1, ...rankingCorretores.map((c) => c.vgv));
   const totalUnidades = estoqueUnidades.reduce((acc, e) => acc + e.quantidade, 0);
 
-  const visiveis = config.ordem.filter((id) => !config.ocultos.includes(id));
+  const abaPorId = new Map(WIDGETS_PADRAO.map((w) => [w.id, w.aba]));
+  const visiveis = config.ordem.filter((id) => {
+    if (config.ocultos.includes(id)) return false;
+    if (abaAtiva !== "TODOS" && abaPorId.get(id) !== abaAtiva) return false;
+    return true;
+  });
 
   function renderWidget(id: WidgetId) {
     switch (id) {
+      case "qualidade_leads":
+        return (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Classificação de Qualidade dos Leads</CardTitle>
+              <CardDescription>Separação entre leads não classificados, qualificados, em negociação, ganhos e perdidos.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-2 text-xs">
+              {qualidadeLeads.map((q) => (
+                <div key={q.classe} className="flex items-center justify-between rounded-lg border px-3 py-2">
+                  <span className="flex items-center gap-2 font-medium">
+                    <span className="size-2.5 rounded-full" style={{ background: q.cor }} />
+                    {q.classe}
+                  </span>
+                  <span className="font-semibold tabular-nums">
+                    {q.quantidade} <span className="font-normal text-muted-foreground">({q.percentual}%)</span>
+                  </span>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        );
+
+      case "linhas_comparativo": {
+        const w = 520;
+        const h = 150;
+        const padX = 28;
+        const padY = 18;
+        const maxVal = Math.max(1, ...evolucaoMensal.map((m) => Math.max(m.leads, m.vendas)));
+        const stepX = evolucaoMensal.length > 1 ? (w - padX * 2) / (evolucaoMensal.length - 1) : 0;
+        const pt = (val: number, idx: number) =>
+          `${padX + idx * stepX},${h - padY - (val / maxVal) * (h - padY * 2)}`;
+        const ptsLeads = evolucaoMensal.map((m, i) => pt(m.leads, i)).join(" ");
+        const ptsVendas = evolucaoMensal.map((m, i) => pt(m.vendas, i)).join(" ");
+
+        return (
+          <Card>
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-base">Evolução Comparativa (Linhas: Leads × Vendas)</CardTitle>
+                  <CardDescription>Tendência dos últimos 6 meses lado a lado.</CardDescription>
+                </div>
+                <div className="flex items-center gap-3 text-xs">
+                  <span className="flex items-center gap-1.5">
+                    <span className="size-2.5 rounded-full bg-sky-500" /> Leads
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="size-2.5 rounded-full bg-primary" /> Vendas/Reservas
+                  </span>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <svg viewBox={`0 0 ${w} ${h + 22}`} className="w-full overflow-visible">
+                <polyline fill="none" stroke="#0ea5e9" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" points={ptsLeads} />
+                <polyline fill="none" stroke="#e3261c" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" points={ptsVendas} />
+                {evolucaoMensal.map((m, i) => {
+                  const cx = padX + i * stepX;
+                  const cyL = h - padY - (m.leads / maxVal) * (h - padY * 2);
+                  const cyV = h - padY - (m.vendas / maxVal) * (h - padY * 2);
+                  return (
+                    <g key={m.chave}>
+                      <circle cx={cx} cy={cyL} r="4" fill="#0ea5e9" />
+                      <circle cx={cx} cy={cyV} r="4" fill="#e3261c" />
+                      <text x={cx} y={h + 14} textAnchor="middle" className="fill-muted-foreground text-[11px]">
+                        {m.rotulo}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+            </CardContent>
+          </Card>
+        );
+      }
+
       case "kpis":
         return (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -674,7 +789,7 @@ export function DashboardsExecutivos({
             Dashboards Executivos
           </h1>
           <p className="text-sm text-muted-foreground">
-            10 tipos de blocos personalizáveis — escolha o que ver e segure e arraste para reordenar.
+            12 blocos em abas personalizáveis — escolha a largura (1 ou 2 colunas) e segure e arraste para reordenar.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -692,6 +807,31 @@ export function DashboardsExecutivos({
             <Link href={`${base}/leads/kanban`}>Abrir Kanban por mês</Link>
           </Button>
         </div>
+      </div>
+
+      {/* Abas por visão (Todos, CRM, Gerencial, Crédito & Estoque) */}
+      <div className="flex flex-wrap gap-1.5 border-b pb-3">
+        {(
+          [
+            ["TODOS", "Visão Completa"],
+            ["CRM", "CRM & Leads"],
+            ["GERENCIAL", "Gerencial & VGV"],
+            ["CREDITO", "Crédito & Estoque"],
+          ] as const
+        ).map(([chave, label]) => (
+          <button
+            key={chave}
+            type="button"
+            onClick={() => setAbaAtiva(chave)}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              abaAtiva === chave
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "bg-muted text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       {/* Painel de personalização */}
@@ -749,12 +889,14 @@ export function DashboardsExecutivos({
       ) : (
         <DndContext sensors={sensores} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={visiveis} strategy={verticalListSortingStrategy}>
-            <div className="grid gap-6">
+            <div className="grid gap-6 lg:grid-cols-2">
               {visiveis.map((id) => (
                 <WidgetArrastavel
                   key={id}
                   id={id}
                   editando={editando}
+                  largura={config.larguras?.[id] ?? 1}
+                  onAlternarLargura={() => alternarLargura(id)}
                   onOcultar={() => toggleVisivel(id)}
                 >
                   {renderWidget(id)}

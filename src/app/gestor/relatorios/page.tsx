@@ -1,19 +1,64 @@
 import type { Metadata } from "next";
-import { Download } from "lucide-react";
+import Link from "next/link";
+import { Building2, Download, FileSpreadsheet, FolderOpen, Landmark, ShieldCheck, Users, Wallet } from "lucide-react";
 import { exigirContexto } from "@/lib/auth";
 import { formatarMoeda } from "@/lib/format";
 import { resumoGerencial } from "@/modules/relatorios/relatorios.service";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "Relatórios gerenciais" };
 
-const EXPORTACOES = [
-  { tipo: "leads", titulo: "Base de Leads", desc: "Contatos, origem, situação, corretor e score" },
-  { tipo: "vendas", titulo: "Vendas e Reservas", desc: "Unidades, valores, corretores e status" },
-  { tipo: "comissoes", titulo: "Comissões", desc: "Beneficiários, percentuais, NFs e pagamentos" },
-  { tipo: "boletos", titulo: "Boletos / Financeiro", desc: "Parcelas pagas, em aberto e vencidas" },
-  { tipo: "chamados", titulo: "Assistência Técnica", desc: "Protocolos, categorias, status e prazos" },
+const PASTAS_RELATORIOS = [
+  {
+    pasta: "CRM & Leads",
+    icone: Users,
+    cor: "text-sky-600 bg-sky-500/10",
+    descricao: "Base completa de contatos, origens, situação no funil, corretor responsável e score.",
+    exportTipo: "leads",
+    atalho: { label: "Abrir Funil", href: "/gestor/funil" },
+  },
+  {
+    pasta: "Vendas & Reservas",
+    icone: Building2,
+    cor: "text-primary bg-primary/10",
+    descricao: "Unidades vendidas e reservadas, valores de tabela vs. fechamento e VGV por corretor.",
+    exportTipo: "vendas",
+    atalho: { label: "Abrir Dashboards", href: "/gestor/dashboards" },
+  },
+  {
+    pasta: "Comissões & Lotes",
+    icone: Wallet,
+    cor: "text-emerald-600 bg-emerald-500/10",
+    descricao: "Beneficiários (corretores e imobiliárias), percentuais, status de liberação e pagamentos.",
+    exportTipo: "comissoes",
+    atalho: { label: "Abrir Comissões", href: "/gestor/comissoes" },
+  },
+  {
+    pasta: "Financeiro & Boletos",
+    icone: FileSpreadsheet,
+    cor: "text-amber-600 bg-amber-500/10",
+    descricao: "Parcelas pagas, em aberto, inadimplência e posição de caixa do Portal do Cliente.",
+    exportTipo: "boletos",
+    atalho: { label: "Fluxo de Caixa", href: "/gestor/financeiro" },
+  },
+  {
+    pasta: "Pós-venda & Assistência",
+    icone: ShieldCheck,
+    cor: "text-purple-600 bg-purple-500/10",
+    descricao: "Chamados de assistência técnica, categorias, prazos de vistoria e pesquisas NPS.",
+    exportTipo: "chamados",
+    atalho: { label: "Ver Chamados", href: "/gestor/pos-venda/assistencia" },
+  },
+  {
+    pasta: "Crédito & Repasses (CCA)",
+    icone: Landmark,
+    cor: "text-indigo-600 bg-indigo-500/10",
+    descricao: "Acompanhamento de aprovações bancárias, financiamentos e liquidação de repasses.",
+    exportTipo: null,
+    atalho: { label: "Kanban Repasses", href: "/gestor/repasses/kanban" },
+  },
 ] as const;
 
 export default async function RelatoriosPage() {
@@ -23,8 +68,13 @@ export default async function RelatoriosPage() {
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="text-2xl font-semibold">Relatórios gerenciais e exportação</h1>
-        <p className="text-sm text-muted-foreground">Visão consolidada da operação comercial, financeira e pós-venda com exportação para Excel (CSV).</p>
+        <h1 className="flex items-center gap-2 text-2xl font-semibold">
+          <FolderOpen className="size-6 text-primary" />
+          Central de Relatórios &amp; Exportação
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Relatórios organizados em pastas por área com exportação em 1 clique para Excel (CSV UTF-8).
+        </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -60,49 +110,40 @@ export default async function RelatoriosPage() {
         </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Inadimplência e repasses</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4 text-sm sm:grid-cols-3">
-          <div>
-            <p className="text-xs text-muted-foreground">Repasses em andamento</p>
-            <p className="text-lg font-semibold">{r.repassesAtivos}</p>
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">Boletos pagos</p>
-            <p className="text-lg font-semibold text-emerald-600">{r.boletosPagos}</p>
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">Boletos vencidos</p>
-            <p className="text-lg font-semibold text-destructive">
-              {r.boletosVencidos} ({formatarMoeda(r.valorVencido)})
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Exportar planilhas (CSV / Excel)</CardTitle>
-          <CardDescription>Os arquivos já saem em UTF-8 com separador ponto e vírgula, prontos para abrir no Excel.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {EXPORTACOES.map((item) => (
-            <div key={item.tipo} className="flex flex-col justify-between gap-3 rounded-md border p-3.5">
-              <div>
-                <p className="font-medium text-sm">{item.titulo}</p>
-                <p className="text-xs text-muted-foreground">{item.desc}</p>
-              </div>
-              <Button asChild size="sm" variant="outline" className="w-fit">
-                <a href={`/api/relatorios/exportar?tipo=${item.tipo}`}>
-                  <Download className="size-3.5" /> Baixar CSV
-                </a>
-              </Button>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+      {/* Pastas visuais por categoria */}
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {PASTAS_RELATORIOS.map((p) => {
+          const Icone = p.icone;
+          return (
+            <Card key={p.pasta} className="flex flex-col justify-between transition-colors hover:border-primary/40">
+              <CardHeader>
+                <div className="flex items-center justify-between gap-2">
+                  <div className={`inline-flex size-10 items-center justify-center rounded-lg ${p.cor}`}>
+                    <Icone className="size-5" />
+                  </div>
+                  <Badge variant="outline" className="text-[10px]">
+                    Pasta
+                  </Badge>
+                </div>
+                <CardTitle className="mt-2 text-base">{p.pasta}</CardTitle>
+                <CardDescription className="text-xs">{p.descricao}</CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-wrap gap-2">
+                {p.exportTipo && (
+                  <Button asChild size="sm" className="gap-1.5 text-xs">
+                    <a href={`/api/relatorios/exportar?tipo=${p.exportTipo}`} download>
+                      <Download className="size-3.5" /> Baixar Excel/CSV
+                    </a>
+                  </Button>
+                )}
+                <Button asChild size="sm" variant="outline" className="text-xs">
+                  <Link href={p.atalho.href}>{p.atalho.label}</Link>
+                </Button>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -137,3 +137,53 @@ export async function listarAnalisesIA(ctx: Contexto) {
     take: 20,
   });
 }
+
+/** Gera uma descrição comercial persuasiva para anúncio de imóvel usando Gemini (respeitando cota mensal) ou template local. */
+export async function gerarDescricaoImovelIA(
+  ctx: Contexto,
+  dados: {
+    titulo: string;
+    tipo: string;
+    finalidade: string;
+    bairro: string;
+    cidade: string;
+    uf: string;
+    quartos?: number;
+    vagas?: number;
+    areaUtil?: number;
+    valorVenda?: number;
+    valorLocacao?: number;
+  },
+) {
+  const consumo = await obterConsumoIAMes(ctx.empresaId);
+  const prompt = `Você é um copywriter imobiliário brasileiro. Crie uma descrição vendedora, clara e elegante (máximo 450 caracteres, sem markdown) para portais (ZAP/VivaReal/OLX) e retorne APENAS JSON: { "descricao": string }.
+Dados do imóvel: ${JSON.stringify(dados)}`;
+
+  const viaGemini = consumo.cotaExcedida ? null : await chamarGeminiJson<{ descricao: string }>(prompt);
+  const provedor = viaGemini?.descricao ? "GEMINI_API" : "LOCAL_HEURISTICO";
+
+  const detalhes = [
+    dados.quartos ? `${dados.quartos} quarto(s)` : null,
+    dados.areaUtil ? `${dados.areaUtil} m² de área útil` : null,
+    dados.vagas ? `${dados.vagas} vaga(s) de garagem` : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  const descricaoLocal = `Excelente ${dados.tipo.toLowerCase()} em ${dados.bairro}, ${dados.cidade}/${dados.uf.toUpperCase()}! ${dados.titulo}${detalhes ? ` contando com ${detalhes}` : ""}. Localização privilegiada, ótima iluminação natural e pronto para morar ou investir. Agende sua visita hoje mesmo e confira as condições facilitadas!`;
+
+  const descricao = viaGemini?.descricao?.trim() || descricaoLocal;
+
+  await prisma.analiseIA.create({
+    data: {
+      empresaId: ctx.empresaId,
+      tipo: "DESCRICAO_IMOVEL",
+      provedor,
+      entrada: `${dados.titulo} · ${dados.bairro}/${dados.cidade}`.slice(0, 2000),
+      resultado: { descricao } as unknown as Prisma.InputJsonValue,
+      usuarioId: ctx.usuarioId,
+    },
+  });
+
+  return { provedor, descricao, cotaExcedida: consumo.cotaExcedida };
+}

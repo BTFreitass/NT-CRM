@@ -33,6 +33,7 @@ export async function obterDashboardsExecutivos(ctx: Contexto) {
         select: {
           id: true,
           origem: true,
+          score: true,
           criadoEm: true,
           atualizadoEm: true,
           vencimentoEm: true,
@@ -266,6 +267,26 @@ export async function obterDashboardsExecutivos(ctx: Contexto) {
   const detratores = notas.filter((n) => n <= 6).length;
   const npsScore = notas.length > 0 ? Math.round(((promotores - detratores) / notas.length) * 100) : null;
 
+  // Classificação de Qualidade dos Leads (inspirado em funil de qualidade CRM)
+  const qtdGanhos = leads.filter((l) => l.situacao.finaliza).length;
+  const qtdPerdidos = leads.filter((l) => l.situacao.cancela).length;
+  const qtdEmNegociacao = leadsAtivos.filter((l) => l.reservas.length > 0).length;
+  const qtdQualificados = leadsAtivos.filter((l) => l.reservas.length === 0 && l.score >= 50).length;
+  const qtdNaoClassificados = Math.max(
+    0,
+    totalLeads - qtdGanhos - qtdPerdidos - qtdEmNegociacao - qtdQualificados,
+  );
+  const qualidadeLeads = [
+    { classe: "Não Classificados / Baixo Score", cor: "#71717a", quantidade: qtdNaoClassificados },
+    { classe: "Qualificados (Score ≥ 50%)", cor: "#0ea5e9", quantidade: qtdQualificados },
+    { classe: "Em Negociação (Com Reserva)", cor: "#f59e0b", quantidade: qtdEmNegociacao },
+    { classe: "Ganhos (Vendidos)", cor: "#10b981", quantidade: qtdGanhos },
+    { classe: "Perdidos / Descartados", cor: "#ef4444", quantidade: qtdPerdidos },
+  ].map((q) => ({
+    ...q,
+    percentual: totalLeads > 0 ? Number(((q.quantidade / totalLeads) * 100).toFixed(1)) : 0,
+  }));
+
   return {
     kpis: {
       vgvVendido,
@@ -284,6 +305,7 @@ export async function obterDashboardsExecutivos(ctx: Contexto) {
     empreendimentos,
     estoqueUnidades,
     rankingCorretores,
+    qualidadeLeads,
     creditoRepasse: {
       preTotal: preAtivos.length,
       preAprovados: preAprovados.length,

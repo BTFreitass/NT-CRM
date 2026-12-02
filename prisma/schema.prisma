@@ -210,6 +210,13 @@ model Empresa {
   imoveisAvulsos     ImovelAvulso[]
   metasComerciais    MetaComercial[]
   gruposPermissao    GrupoPermissao[]
+  chaves             ChaveMovimentacao[]
+  lancamentosFin     LancamentoFinanceiro[]
+  assinaturasDoc     AssinaturaDocumento[]
+  indicesReajuste    IndiceReajuste[]
+  seguros            SeguroImobiliario[]
+  treinamentos       TreinamentoVideo[]
+  tokensDocumentos   EnvioDocumentoToken[]
 }
 
 // ───────────────────────── Usuários e parceiros ─────────────────────────
@@ -1369,4 +1376,135 @@ model UsuarioGrupoPermissao {
 
   @@id([usuarioId, grupoId])
   @@index([grupoId])
+}
+
+// ───────────────────────── Suite Enterprise (Chaves, Financeiro, Assinatura, Índices, Seguros, Treinamentos) ─────────────────────────
+
+/// Controle de retirada e devolução de chaves de imóveis (Quadro de Chaves).
+model ChaveMovimentacao {
+  id                String    @id @default(cuid())
+  empresaId         String
+  codigoChave       String
+  imovelTitulo      String
+  responsavelNome   String
+  finalidade        String    @default("Visita")
+  status            String    @default("EMPRESTADA") // EMPRESTADA | DEVOLVIDA
+  retiradaEm        DateTime  @default(now())
+  previsaoDevolucao DateTime?
+  devolvidaEm       DateTime?
+  observacoes       String?
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@index([empresaId, status])
+}
+
+/// Financeiro interno da imobiliária (Contas a Pagar, Contas a Receber e Fluxo de Caixa).
+model LancamentoFinanceiro {
+  id            String    @id @default(cuid())
+  empresaId     String
+  tipo          String    // RECEITA | DESPESA
+  categoria     String
+  descricao     String
+  valor         Decimal   @db.Decimal(14, 2)
+  vencimento    DateTime
+  pagoEm        DateTime?
+  status        String    @default("ABERTO") // ABERTO | PAGO | CANCELADO
+  contaBancaria String?
+  criadoEm      DateTime  @default(now())
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@index([empresaId, tipo, status])
+  @@index([empresaId, vencimento])
+}
+
+/// Assinatura Eletrônica Nativa com trilha de auditoria (IP, timestamp e SHA-256).
+model AssinaturaDocumento {
+  id                  String    @id @default(cuid())
+  empresaId           String
+  token               String    @unique
+  titulo              String
+  conteudoTexto       String
+  hashSha256          String
+  signatarioNome      String
+  signatarioEmail     String?
+  signatarioCpf       String?
+  status              String    @default("PENDENTE") // PENDENTE | ASSINADO | CANCELADO
+  assinadoEm          DateTime?
+  assinaturaIp        String?
+  assinaturaUserAgent String?
+  assinaturaImagem    String?
+  criadoEm            DateTime  @default(now())
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@index([empresaId, status])
+}
+
+/// Índices econômicos de reajuste (INCC, IPCA, IGP-M).
+model IndiceReajuste {
+  id          String   @id @default(cuid())
+  empresaId   String
+  sigla       String   // INCC | IPCA | IGPM
+  competencia String   // YYYY-MM
+  percentual  Decimal  @db.Decimal(8, 4)
+  criadoEm    DateTime @default(now())
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@unique([empresaId, sigla, competencia])
+  @@index([empresaId, sigla])
+}
+
+/// Gestão de Seguros Imobiliários (Fiança, Incêndio, Habitacional).
+model SeguroImobiliario {
+  id               String   @id @default(cuid())
+  empresaId        String
+  tipo             String   // FIANCA | INCENDIO | HABITACIONAL
+  seguradora       String
+  apolice          String?
+  clienteNome      String
+  imovelReferencia String
+  valorPremio      Decimal  @db.Decimal(14, 2)
+  vigenciaInicio   DateTime
+  vigenciaFim      DateTime
+  status           String   @default("ATIVO") // COTACAO | ATIVO | RENOVAR | CANCELADO
+  criadoEm         DateTime @default(now())
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@index([empresaId, status])
+}
+
+/// Academia / Treinamentos internos em vídeo para a equipe comercial.
+model TreinamentoVideo {
+  id        String   @id @default(cuid())
+  empresaId String
+  titulo    String
+  categoria String
+  urlVideo  String
+  duracao   String?
+  descricao String?
+  ordem     Int      @default(0)
+  criadoEm  DateTime @default(now())
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@index([empresaId, categoria])
+}
+
+/// Link público seguro para o comprador enviar documentos do pré-cadastro pelo celular.
+model EnvioDocumentoToken {
+  id            String   @id @default(cuid())
+  empresaId     String
+  preCadastroId String
+  token         String   @unique
+  expiraEm      DateTime
+  ativo         Boolean  @default(true)
+  criadoEm      DateTime @default(now())
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@index([empresaId, preCadastroId])
 }

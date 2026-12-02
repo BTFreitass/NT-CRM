@@ -6,6 +6,7 @@ import { exigirContexto } from "@/lib/auth";
 import { executar, type Resultado } from "@/lib/result";
 import { PAINEIS } from "@/lib/paineis";
 import { avaliarDocumento, enviarDocumento, excluirDocumento, type EntidadeDoc } from "@/modules/documentos/documentos.service";
+import { gerarLinkEnvioDocumentos } from "@/modules/documentos/envio-publico.service";
 
 export async function enviarDocumentoAction(perfil: Perfil, entidade: EntidadeDoc, entidadeId: string, fd: FormData): Promise<Resultado<undefined>> {
   return executar(async () => {
@@ -31,4 +32,9 @@ export async function excluirDocumentoAction(perfil: Perfil, id: string): Promis
     revalidatePath(PAINEIS[perfil].rota, "layout");
     return undefined;
   });
+}
+
+export async function gerarLinkDocumentosAction(perfil: Perfil, preCadastroId: string) {
+  const ctx = await exigirContexto(perfil);
+  return gerarLinkEnvioDocumentos(ctx, preCadastroId);
 }

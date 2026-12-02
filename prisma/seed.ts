@@ -1021,6 +1021,48 @@ async function main() {
     },
   });
 
+  // ── Suite Enterprise demo (Chaves, Financeiro, Índices, Seguros, Treinamentos) ──
+  await prisma.chaveMovimentacao.createMany({
+    data: [
+      { empresaId: E, codigoChave: "CH-201", imovelTitulo: "Residencial Vila Nova · Un. 201", responsavelNome: "Carlos Eduardo Silva", finalidade: "Visita", status: "EMPRESTADA" },
+      { empresaId: E, codigoChave: "CH-AV1", imovelTitulo: "Apto Vista Mar Atalaia", responsavelNome: "Fernanda Rocha", finalidade: "Fotos", status: "DEVOLVIDA", devolvidaEm: dias(-1, 16) },
+    ],
+  });
+  await prisma.lancamentoFinanceiro.createMany({
+    data: [
+      { empresaId: E, tipo: "RECEITA", categoria: "Comissões", descricao: "Comissão Venda Unid. 101", valor: 12760, vencimento: dias(-2, 0), pagoEm: dias(-2, 10), status: "PAGO", contaBancaria: "Inter PJ" },
+      { empresaId: E, tipo: "DESPESA", categoria: "Marketing", descricao: "Tráfego Pago Meta Ads", valor: 1850, vencimento: dias(5, 0), status: "ABERTO", contaBancaria: "Inter PJ" },
+    ],
+  });
+  await prisma.indiceReajuste.createMany({
+    data: [
+      { empresaId: E, sigla: "INCC", competencia: "2026-10", percentual: 0.42 },
+      { empresaId: E, sigla: "INCC", competencia: "2026-11", percentual: 0.51 },
+      { empresaId: E, sigla: "IPCA", competencia: "2026-11", percentual: 0.39 },
+      { empresaId: E, sigla: "IGPM", competencia: "2026-11", percentual: 0.64 },
+    ],
+  });
+  await prisma.seguroImobiliario.create({
+    data: {
+      empresaId: E,
+      tipo: "FIANCA",
+      seguradora: "Porto Seguro",
+      apolice: "PS-2026-8841",
+      clienteNome: "Ana Paula Ribeiro",
+      imovelReferencia: "Apto Vista Mar Atalaia",
+      valorPremio: 1450,
+      vigenciaInicio: dias(-30, 0),
+      vigenciaFim: dias(335, 0),
+      status: "ATIVO",
+    },
+  });
+  await prisma.treinamentoVideo.createMany({
+    data: [
+      { empresaId: E, titulo: "Primeiros passos no NT CRM (Tour Completo)", categoria: "Sistema NT CRM", urlVideo: "https://nt-crm-eight.vercel.app", duracao: "06 min", descricao: "Conheça o Kanban por mês, Match Inteligente, Proposta PDF e Central de Mensagens." },
+      { empresaId: E, titulo: "Como usar o Estudo de Mercado para fechar exclusividade", categoria: "Captação", urlVideo: "https://nt-crm-eight.vercel.app", duracao: "08 min", descricao: "Roteiro prático para apresentar o laudo de avaliação ao proprietário." },
+    ],
+  });
+
   // ── Metas mensais (gamificação comercial) ──
   const competenciaAtual = new Date().toISOString().slice(0, 7);
   await prisma.metaComercial.createMany({
