@@ -1,0 +1,210 @@
+# Manual Completo do Sistema — NT CRM
+
+> **Última atualização:** 02/12/2026  
+> **URL de Produção:** https://nt-crm-eight.vercel.app  
+> **Arquitetura:** Aplicação única Multi-Empresa (SaaS) com isolamento total por `empresaId`, banco PostgreSQL (Supabase), 7 painéis integrados e 195+ rotas.
+
+---
+
+## 1. Visão Geral e Ciclo de Negócio
+
+O **NT CRM** é um sistema completo de gestão imobiliária e correspondente bancário (CCA) que cobre toda a jornada do cliente em uma única plataforma:
+
+```text
+Captação / Vitrine / Portais / PDV
+   ↓
+Lead & Atendimento (Funil · Kanban · Match Inteligente · WhatsApp · IA)
+   ↓
+Pré-cadastro & Análise de Crédito (Correspondente CCA · Documentos · Chat)
+   ↓
+Reserva & Proposta (Espelho de Vendas · Trava Única · Assinatura Eletrônica)
+   ↓
+Contrato / Venda & Comissões (Regras · Lotes de Pagamento · Financeiro)
+   ↓
+Repasse Bancário (Kanban Unificado Gestor ↔ Correspondente · Cartório)
+   ↓
+Pós-Venda & Portal do Cliente (Boletos · Obra · Assistência Técnica · NPS)
+```
+
+---
+
+## 2. Os 7 Painéis de Acesso (Perfis)
+
+Um mesmo usuário pode possuir um ou mais perfis. Ao entrar com múltiplos perfis, escolhe o painel em `/escolher-painel` ou alterna a qualquer momento pelo seletor no canto superior esquerdo. Usuários com perfil **GESTOR** têm acesso administrativo a todos os 7 painéis.
+
+| Painel | Rota Base | Quem usa | Escopo de dados |
+| :--- | :--- | :--- | :--- |
+| **Gestor** | `/gestor` | Diretoria, gerência geral e administradores | Acesso total à empresa: cadastros, dashboards, workflow, aprovações, financeiro, relatórios, IA e configurações. |
+| **Coordenador** | `/coordenador` | Coordenadores de vendas e líderes de equipe | Gestão operacional da equipe: dashboards, leads, pré-cadastros, reservas, disponibilidade, metas, comissões, repasses e agenda. |
+| **Imobiliária** | `/imobiliaria` | Gerentes de imobiliárias parceiras | Visualiza e gerencia apenas os corretores, leads, pastas, reservas, comissões e grupos de permissão da própria imobiliária. |
+| **Corretor** | `/corretor` | Corretores de imóveis | Vê seus próprios leads, agenda, desempenho individual, pré-cadastros, reservas, comissões, simulador, avaliador PDF, chaves e academia. |
+| **Correspondente (CCA)** | `/correspondente` | Correspondente bancário e sua equipe | Fila e Kanban de pré-cadastros e repasses enviados a ele (idêntico ao do Gestor), chat direto, simulador, cadastro da própria equipe e grupos de permissão. |
+| **Ponto de Venda (PDV)** | `/pdv` | Recepção de estandes e plantões | Cadastro rápido de visitantes, check-in de plantão, fila do "Corretor da Vez" e consulta ao Espelho de Vendas. |
+| **Portal do Cliente** | `/cliente` | Comprador final | Consulta às próprias unidades, boletos/financeiro, evolução da obra, documentos e abertura de chamados de assistência técnica. |
+
+---
+
+## 3. Barra Superior e Ferramentas Globais
+
+Presentes em todas as telas autenticadas do sistema (`AppShell`):
+
+1. **Seletor de Painel:** Alterna instantaneamente entre os perfis permitidos ao usuário.
+2. **Busca Inteligente (Lupa / `Ctrl+K` ou `Alt+G`):** Encontra leads, pessoas (por nome, telefone ou CPF), empreendimentos, telas do sistema e exibe automaticamente os **Últimos Acessos** quando o campo está vazio.
+3. **Central de Mensagens (Ícone de Chat):** Caixa de mensagens estilo WhatsApp Web reunindo todas as conversas de Pré-cadastros, Repasses e Reservas entre Gestor, Coordenador, Imobiliária, Corretor e Correspondente — com respostas rápidas em 1 clique e notificação instantânea.
+4. **Calculadora Financeira Rápida (Ícone de Calculadora):** Abre um modal de qualquer tela com o simulador completo (PRICE/SAC, presets Minha Casa Minha Vida Faixas 1 a 4 + SBPE, FGTS, subsídio e botão de envio formatado para o WhatsApp).
+5. **Modo Privacidade LGPD (Ícone de Olho):** Em 1 clique desfoca telefones, e-mails, CPFs e links de WhatsApp na tela para reuniões presenciais ou compartilhamento de tela (basta passar o mouse sobre o dado para revelar temporariamente).
+6. **Ajuda Contextual (Ícone `?`):** Ao passar o cursor ou clicar, exibe uma explicação objetiva do que a tela atual faz e uma dica prática de uso.
+7. **Sino de Notificações:** Alertas em tempo real de novas mensagens, mudanças de etapa, aprovações e vencimentos.
+8. **Últimos Acessos Automáticos:** Registra as últimas 6 telas visitadas por painel e exibe atalhos rápidos no Início do painel (com botão **Limpar**) e na Busca Global.
+9. **Menu do Usuário:** Troca de tema (Claro/Escuro), Meus Dados (troca de senha e 2FA TOTP) e sair.
+
+---
+
+## 4. Módulos Comerciais e CRM
+
+### 4.1 Início do Painel (`InicioPainel`)
+- Contadores rápidos clicáveis de leads (novos, em atendimento, visitas, vencidos).
+- **Card Últimos Acessos** com atalhos diretos e botão de limpar histórico.
+- **Radar Anti-Perda (+48h):** Destaca automaticamente leads ativos sem interação há mais de 48h, com botão de reaquecimento em 1 clique no WhatsApp.
+- Alerta de reservas pendentes de aprovação e vencidas.
+- Ranking de corretores (para perfis de gestão), últimos leads, empreendimentos ativos, tarefas de hoje/atrasadas, calculadora financeira e links dos simuladores dos principais bancos (Caixa, BB, Bradesco, Santander, Itaú, Banese).
+
+### 4.2 Gestão de Leads e Kanban Drag-and-Drop
+- **Lista de Leads (`/leads`):** Filtros por situação, empreendimento, origem, corretor e busca rápida.
+- **Kanban de Leads (`/leads/kanban`):**
+  - Movimentação intuitiva **segurando e arrastando** cards entre colunas (drag-and-drop).
+  - Barra superior de resumo: **Total no quadro**, **Volume total (R$)** e **Vencidos (SLA)**.
+  - Total financeiro (R$) e contagem em cada coluna.
+  - Filtro mensal por data de criação para não perder leads antigos de vista.
+  - Cada card exibe valor estimado do imóvel, parcela mensal estimada, score, prazo de SLA e tags.
+- **Ficha do Lead (`/leads/[id]`):**
+  - Histórico completo (timeline de anotações, ligações, WhatsApp, e-mails, visitas e tarefas).
+  - Templates de WhatsApp em 1 clique.
+  - **Match Inteligente:** Cruza a renda familiar informada com as unidades disponíveis e sugere os imóveis compatíveis, permitindo selecionar 2 ou 3 opções para gerar um link comparativo lado a lado (`/comparar/[slug]`).
+- **Importação de Planilha CSV (`/gestor/leads/importar`):** Importação em lote com modelo pronto, deduplicação automática por CPF/telefone/e-mail e opção de envio direto para a roleta de distribuição.
+- **Funil de Vendas (`/funil`):** Taxas de conversão e gargalos entre cada etapa do processo comercial.
+- **Agenda e Tarefas (`/agenda`):** Visão diária, semanal e mensal com controle de tarefas concluídas e atrasadas.
+
+---
+
+## 5. Catálogo, Disponibilidade e Captação
+
+- **Empreendimentos (`/gestor/empreendimentos`):** Cadastro completo de incorporações, etapas, blocos/quadras, unidades, percentual de obra, previsão de entrega e vinculação de imobiliárias/correspondentes.
+- **Espelho de Vendas (`/disponibilidade`):**
+  - Mapa visual em tempo real de todas as unidades (Disponível, Reservada, Em processo, Vendida, Bloqueada).
+  - **Legenda clicável:** Os 6 cards de resumo no topo filtram o espelho em 1 clique.
+  - Barra proporcional de ocupação/vendas e botão de **Impressão / PDF**.
+  - Clique na unidade para ver preço de tabela e iniciar reserva imediata.
+- **Tabelas de Preço (`/tabelas-preco`):** Gestão de vigência, valores por unidade e séries de pagamento (Sinal, Mensal, Intermediária, Financiamento, Chaves) com indexadores.
+- **Imóveis Avulsos e Revenda (`/imoveis`):** Carteira de imóveis de terceiros (venda e locação) com **gerador de descrição por IA**, integração automática com a Vitrine Pública e Feed XML para portais (ZAP, VivaReal, OLX).
+- **Avaliador de Imóveis PDF (`/avaliador`):** Calcula valor sugerido de venda e locação comparando o R$/m² da carteira e gera laudo imprimível/PDF para reuniões de captação.
+- **Quadro de Chaves (`/chaves`):** Controle de retirada e devolução de chaves para visitas, vistorias e fotos.
+- **Materiais e Avisos (`/materiais`):** Central de books, plantas, tabelas PDF e comunicados internos.
+- **Academia & Treinamentos (`/treinamentos`):** Biblioteca interna de vídeos curtos e playbooks comerciais para capacitação da equipe.
+
+---
+
+## 6. Crédito (CCA), Documentação, Reservas e Contratos
+
+### 6.1 Kanban Unificado: Gestor = Correspondente
+- Tanto **Pré-cadastros (`/pre-cadastros/kanban`)** quanto **Repasses (`/repasses/kanban`)** compartilham exatamente a **mesma visualização rica** para Gestor, Coordenador, Imobiliária, Corretor e Correspondente:
+  - Barra superior com total de processos, volume financeiro (R$) e vencidos (SLA).
+  - Progresso de documentos direto no card (**`Docs: X/Y aprov.`**).
+  - Valor do imóvel/financiamento, parcela estimada e filtro mensal.
+  - Movimentação drag-and-drop respeitando regras de workflow e documentos obrigatórios.
+
+### 6.2 Pré-cadastros e Upload Público de Documentos
+- Análise de renda comprovada, FGTS, subsídio, valor de avaliação/financiamento e parecer do correspondente.
+- **Link Seguro de Envio de Documentos (`/enviar-documentos/[token]`):** O corretor ou correspondente gera um link público para o cliente subir RG, CPF, comprovante de renda e residência direto pelo celular, sem precisar fazer login, caindo automaticamente na pasta do processo.
+- Chat interno integrado à Central de Mensagens.
+
+### 6.3 Reservas, Propostas e Assinatura Eletrônica
+- **Reservas (`/reservas` e `/reservas/kanban`):** Trava única no banco de dados (impede duas reservas ativas na mesma unidade), validade automática, aprovação comercial, associados (cônjuge, compositor de renda, cocomprador) e plano de parcelas.
+- **Proposta Web/PDF (`/proposta/[id]`):** Visualização limpa e imprimível da proposta comercial.
+- **Modelos de Contrato (`/gestor/contratos/modelos`):** Templates dinâmicos preenchidos automaticamente com os dados do comprador e da unidade.
+- **Assinatura Eletrônica Nativa (`/gestor/assinaturas` e `/assinar/[token]`):** Geração de link seguro para assinatura pelo celular ou computador com registro de IP, data/hora e hash criptográfico SHA-256.
+
+### 6.4 Simulador de Financiamento (`/simulador`)
+- Cálculo em sistemas **PRICE** e **SAC**, presets automáticos de **Minha Casa Minha Vida (Faixas 1 a 4)** e **SBPE**, cálculo de FGTS, subsídio, poder de compra e envio do resumo formatado em 1 clique no WhatsApp.
+
+---
+
+## 7. Financeiro, Comissões e Pós-Venda
+
+- **Repasses Bancários (`/repasses` e `/repasses/kanban`):** Aberto automaticamente na venda finalizada para acompanhar avaliação de engenharia, emissão de contrato bancário, registro em cartório e liquidação.
+- **Comissões (`/comissoes`, `/comissoes/regras`, `/comissoes/lotes`):**
+  - Regras configuráveis por especificidade (empreendimento, imobiliária, corretor).
+  - Geração automática na venda, estorno automático em caso de distrato e suporte a cessão.
+  - Fechamento de lotes de pagamento e controle de nota fiscal.
+- **Financeiro Interno (`/gestor/financeiro`):** Contas a pagar e receber da imobiliária (tráfego pago, aluguel, equipe, receitas) com visão previsto x realizado.
+- **Índices de Reajuste (`/gestor/indices`):** Cadastro mensal de INCC, IPCA e IGP-M com calculadora de correção acumulada.
+- **Seguros Imobiliários (`/gestor/seguros`):** Controle de apólices e vigências de Seguro Fiança, Incêndio e Habitacional.
+- **Assistência Técnica (`/gestor/pos-venda/assistencia`):** Gestão de chamados abertos pelos compradores pós-entrega.
+- **Pesquisas de Satisfação / NPS (`/gestor/pos-venda/pesquisas`):** Medição de NPS e feedback dos clientes.
+- **Portal do Cliente (`/cliente/*`):** Área exclusiva do comprador para acompanhar unidades, 2ª via de boletos, evolução da obra, documentos e chamados.
+
+---
+
+## 8. Dashboards Executivos, Metas, Relatórios e IA
+
+### 8.1 Dashboards Personalizáveis em Abas (`/dashboards`)
+Disponível para **Gestor**, **Coordenador**, **Imobiliária** e **Corretor (`/corretor/dashboards` — "Meu Desempenho")**:
+- **Organização em abas temáticas** (Visão Geral, Funil & Conversão, Desempenho de Corretores, Financeiro & Repasses).
+- **100% Personalizável (12 blocos):** Clique em **"Personalizar dashboard"** para mostrar/ocultar qualquer bloco, alternar largura (1 ou 2 colunas) e **segurar e arrastar** para reordenar conforme sua preferência (salvo automaticamente por usuário).
+- **Raio-X de Desempenho dos Corretores:** Tabela e indicadores completos por corretor com quantidade de leads, pastas subidas (pré-cadastros), aprovações de crédito, visitas, reservas, vendas (VGV), SLA de resposta e atingimento de meta.
+
+### 8.2 Metas e Gamificação (`/metas`)
+- Termômetro mensal de VGV da empresa, definição de metas individuais por corretor e **Pódio Ouro / Prata / Bronze** em tempo real.
+
+### 8.3 Relatórios em Pastas (`/gestor/relatorios`)
+- Relatórios organizados por categoria (Comercial, Crédito/Repasses, Financeiro/Comissões, Pós-venda) com filtros por período e **exportação direta em CSV** (`/api/relatorios/exportar`).
+
+### 8.4 Assistente de IA (`/gestor/ia`)
+- Motor **Gemini (`gemini-2.5-flash-lite`)** com controle de franquia mensal justa (fair-use) por plano e **fallback local gratuito** caso a franquia seja atingida.
+- **IA SDR:** Qualifica mensagens de clientes e gera resposta pronta para copiar/enviar no WhatsApp.
+- **Leitura de Documentos:** Extrai automaticamente dados cadastrais e financeiros de textos/documentos enviados.
+- **Gerador de Descrição de Imóveis:** Cria anúncios persuasivos automaticamente na tela de Imóveis Avulsos.
+
+---
+
+## 9. Vitrine Pública, Portais e Links Externos
+
+Todas as páginas públicas são isoladas por `slug` da empresa:
+
+- **Vitrine Pública (`/vitrine/[slug]`):** Catálogo online com os empreendimentos e imóveis avulsos da empresa, filtros e captura direta de leads para o CRM.
+- **Anuncie seu Imóvel (`/anuncie/[slug]`):** Formulário público para proprietários cadastrarem seus imóveis para captação.
+- **Comparador de Imóveis (`/comparar/[slug]`):** Página comparativa lado a lado gerada pelo Match Inteligente para enviar ao cliente no WhatsApp.
+- **Feed XML para Portais (`/api/portais/xml/[slug]`):** Integração padrão compatível com ZAP Imóveis, VivaReal e OLX.
+- **Landing Page Comercial (`/`):** Apresentação do NT CRM com carrossel de 14 telas, calculadora de economia e planos (incluindo Oferta Fundadores para as primeiras 10 empresas).
+
+---
+
+## 10. Administração, Equipes, Automação e Segurança
+
+- **Usuários e Equipes:**
+  - Gestor cadastra usuários, imobiliárias e correspondentes (`/gestor/usuarios`, `/gestor/correspondentes`).
+  - Imobiliária gerencia a própria equipe (`/imobiliaria/equipe`).
+  - **Correspondente cadastra e gerencia a própria equipe** (`/correspondente/equipe`).
+- **Grupos e Permissões (`/grupos`):** Disponível para Gestor, Imobiliária e Correspondente criarem grupos customizados e escolherem exatamente o que cada membro pode acessar ou executar.
+- **Workflow Configurável (`/gestor/configuracoes/workflow`):** Criação e reordenação drag-and-drop das etapas de cada Kanban, cores, prazos de SLA (em horas), perfis permitidos, campos obrigatórios e documentos obrigatórios.
+- **Filas e Roleta de Leads (`/gestor/configuracoes/distribuicao`):** Distribuição automática e justa de leads novos entre corretores ativos por especificidade.
+- **Plantão e PDV (`/gestor/plantao` e `/pdv/*`):** Controle de check-in de plantonistas e fila automática do Corretor da Vez.
+- **Webhooks e Vencimentos (`/gestor/configuracoes/webhooks` e `/api/webhooks/leads/[token]`):** Recebimento automático de leads vindos de Meta Ads, Google Ads e formulários externos + rotina automática de vencimentos (`/api/cron/vencimentos`).
+- **Integrações (`/gestor/configuracoes/integracoes`):** Configuração e logs de WhatsApp e Assinatura Eletrônica (com modo simulação).
+- **Planos e Cobrança SaaS (`/gestor/configuracoes/plano` e `/api/webhooks/asaas`):** Controle de limites (usuários, leads, empreendimentos, franquia de IA) e faturamento integrado.
+- **Segurança & Auditoria:**
+  - Isolamento multi-tenant obrigatório (`empresaId`) em todas as consultas.
+  - Autenticação segura com bcrypt + **2FA TOTP** com códigos de recuperação.
+  - Registro imutável em **Histórico** (quem alterou, campo, valor anterior, novo valor e data/hora) para toda entidade de negócio.
+  - Conformidade LGPD (mascaramento de CPF, Modo Privacidade na barra superior, páginas `/privacidade` e `/termos`).
+
+---
+
+## 11. Registro de Evoluções (Changelog)
+
+| Data | Versão / Commit | Principais entregas |
+| :--- | :--- | :--- |
+| 30/11/2026 | Fases 1 a 5 | Base completa do NT CRM (6 painéis, Workflow, Espelho, Pré-cadastro, Reserva, Repasse, Comissões, PDV, Roleta, Webhooks, 2FA, Portal do Cliente, IA e Relatórios). |
+| 01/12/2026 | `8826c80` / `328fe8d` | Perfil Coordenador (29 rotas), Equipe do Correspondente, Grupos de Permissão, Central de Mensagens, Busca `Ctrl+K` + Ajuda `?`, Dashboards personalizáveis com Raio-X dos Corretores, Avaliador PDF, Assinatura Eletrônica Nativa, Upload Público de Documentos, Quadro de Chaves, Financeiro Interno, Índices, Seguros e Academia. |
+| 01/12/2026 | `a927b04` | Kanban unificado Gestor ↔ Correspondente (progresso de documentos, valores e barra de resumo), Espelho de Vendas com legenda clicável, Calculadora Financeira Rápida na barra superior, Modo Privacidade LGPD e Últimos Acessos automáticos. |
+| 02/12/2026 | Atual | Criação do Manual Oficial do Sistema (`MANUAL_DO_SISTEMA.md`) com atualização contínua a cada nova entrega. |

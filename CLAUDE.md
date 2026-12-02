@@ -183,3 +183,4 @@ FilaDistribuicao, Campanha, Banner, Comunicado.)
 - Cada fase termina com: migrations, seed atualizado, testes passando, `npm run build` ok.
 - Rode `npm run lint && npm run typecheck && npm test` antes de dizer que terminou.
 - Não crie dependências fora da stack sem perguntar. Commits pequenos e descritivos.
+- **Manual do Sistema obrigatório (`MANUAL_DO_SISTEMA.md`):** Sempre que criar, alterar ou remover funcionalidades, painéis, rotas ou regras de negócio no NT CRM, atualize o arquivo `MANUAL_DO_SISTEMA.md` (incluindo a seção "Registro de Evoluções") no mesmo commit para manter o manual sempre fiel ao sistema atual.
