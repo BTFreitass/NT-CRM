@@ -6,6 +6,7 @@ import { formatarData, formatarMoeda, formatarTelefone } from "@/lib/format";
 import { NOME_SERIE, resumoPorSerie } from "@/modules/reservas/condicao";
 import { Logo } from "@/components/shared/Logo";
 import { BotaoImprimir } from "@/components/shared/BotaoImprimir";
+import { AceitePropostaOnline } from "@/components/proposta/AceitePropostaOnline";
 
 export const metadata: Metadata = { title: "Proposta Comercial · NT CRM" };
 
@@ -29,6 +30,11 @@ export default async function PropostaComercialPage({ params }: { params: Promis
   if (session?.user?.empresaId && session.user.empresaId !== r.empresaId) notFound();
 
   const emp = r.unidade.bloco.etapa.empreendimento;
+  const aceiteAnterior = await prisma.historico.findFirst({
+    where: { empresaId: r.empresaId, entidade: "Reserva", entidadeId: r.id, campo: "aceite_online" },
+    orderBy: { criadoEm: "desc" },
+    select: { depois: true, criadoEm: true },
+  });
   const series = resumoPorSerie(
     r.parcelas.map((p) => ({ serie: p.serie, numero: p.numero, vencimento: p.vencimento, valor: Number(p.valor) })),
   );
@@ -113,6 +119,16 @@ export default async function PropostaComercialPage({ params }: { params: Promis
             </table>
           </div>
         </div>
+
+        <AceitePropostaOnline
+          reservaId={r.id}
+          nomeSugerido={r.pessoa.nome}
+          aceiteAnterior={
+            aceiteAnterior
+              ? { detalhes: aceiteAnterior.depois ?? "Aceita online", criadoEm: aceiteAnterior.criadoEm.toISOString() }
+              : null
+          }
+        />
 
         <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t pt-5 text-xs text-muted-foreground">
           <div>

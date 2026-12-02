@@ -1,12 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlarmClock, ArrowRightLeft, Mail, MessageCircle, Phone, ThumbsDown } from "lucide-react";
+import { AlarmClock, ArrowRightLeft, FolderOpen, ListChecks, Mail, MessageCircle, Phone, ThumbsDown } from "lucide-react";
 import { toast } from "sonner";
 import type { Perfil } from "@/generated/prisma/enums";
 import { moverLeadAction } from "@/app/actions/workflow";
 import { marcarPerdidoAction, transferirLeadAction } from "@/app/actions/leads";
+import { gerarCadenciaLeadAction } from "@/app/actions/cadencia";
 import { formatarData, formatarDataHora, formatarTelefone, linkWhatsApp } from "@/lib/format";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Badge } from "@/components/ui/badge";
@@ -46,11 +48,13 @@ export function CabecalhoLead({
   agora,
   base,
   renda,
+  preCadastroId,
 }: {
   perfil: Perfil;
   agora: number;
   base: string;
   renda: string;
+  preCadastroId?: string | null;
   lead: Lead;
   situacoes: { id: string; nome: string; cor: string; cancela: boolean }[];
   corretores: { id: string; nome: string }[] | null;
@@ -161,7 +165,33 @@ export function CabecalhoLead({
         </div>
 
         <div className="flex flex-wrap gap-2 border-t pt-3">
+          {preCadastroId && (
+            <Button asChild size="sm">
+              <Link href={`${base}/pre-cadastros/${preCadastroId}`}>
+                <FolderOpen className="size-4" /> Abrir pasta / Falar com Correspondente
+              </Link>
+            </Button>
+          )}
           {perfil !== "CORRESPONDENTE" && <BotaoPreCadastro perfil={perfil} base={base} leadId={lead.id} renda={renda} />}
+          {perfil !== "CORRESPONDENTE" && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={pendente}
+              title="Cria automaticamente tarefas programadas D+0, D+1, D+3 e D+7 na agenda deste lead"
+              onClick={() =>
+                startTransition(async () => {
+                  const r = await gerarCadenciaLeadAction(perfil, lead.id);
+                  if (!r.ok) return void toast.error(r.erro);
+                  toast.success(`Cadência criada (${r.data} tarefa(s) D+0 a D+7 na agenda).`);
+                  router.refresh();
+                })
+              }
+            >
+              <ListChecks className="size-4 text-primary" /> Gerar cadência
+            </Button>
+          )}
           {corretores && (
             <Button
               variant="outline"

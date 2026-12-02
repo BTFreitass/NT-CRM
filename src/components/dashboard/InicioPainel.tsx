@@ -8,6 +8,8 @@ import { PAINEIS } from "@/lib/paineis";
 import { cardsEmpreendimentos, contadoresLeads, leadsEsfriando, rankingCorretores, tarefasDoPainel, ultimosLeads } from "@/modules/dashboard/dashboard.service";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { CardUltimosAcessos } from "@/components/shared/UltimosAcessos";
+import { ChecklistOnboarding } from "./ChecklistOnboarding";
+import { prisma } from "@/lib/prisma";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ItemTarefa } from "@/components/agenda/ItemTarefa";
@@ -29,7 +31,7 @@ export async function InicioPainel({ perfil }: { perfil: Perfil }) {
   const ctx = await exigirContexto(perfil);
   const base = PAINEIS[perfil].rota;
   const equipe = perfil !== "CORRETOR";
-  const [contadores, leads, tarefas, emps, ranking, reservas, esfriando] = await Promise.all([
+  const [contadores, leads, tarefas, emps, ranking, reservas, esfriando, onboardingInfo] = await Promise.all([
     contadoresLeads(ctx),
     ultimosLeads(ctx, 10),
     tarefasDoPainel(ctx),
@@ -37,6 +39,13 @@ export async function InicioPainel({ perfil }: { perfil: Perfil }) {
     equipe ? rankingCorretores(ctx) : Promise.resolve([]),
     resumoReservas(ctx),
     leadsEsfriando(ctx, 48, 6),
+    perfil === "GESTOR"
+      ? Promise.all([
+          prisma.empresa.findUnique({ where: { id: ctx.empresaId }, select: { slug: true, logoUrl: true, corPrimaria: true } }),
+          prisma.usuario.count({ where: { empresaId: ctx.empresaId, ativo: true } }),
+          prisma.imovelAvulso.count({ where: { empresaId: ctx.empresaId } }),
+        ])
+      : Promise.resolve(null),
   ]);
   const agora = agoraMs();
   const qs = (f: Record<string, string>) => new URLSearchParams(f).toString();
@@ -83,6 +92,43 @@ export async function InicioPainel({ perfil }: { perfil: Perfil }) {
             </Link>
           </AlertDescription>
         </Alert>
+      )}
+
+      {onboardingInfo && (
+        <ChecklistOnboarding
+          passos={[
+            {
+              id: "identidade",
+              titulo: "1. Logo e cor (White-Label)",
+              href: "/gestor/configuracoes/identidade",
+              concluido: Boolean(onboardingInfo[0]?.logoUrl || onboardingInfo[0]?.corPrimaria),
+            },
+            {
+              id: "catalogo",
+              titulo: "2. 1º empreendimento / imóvel",
+              href: "/gestor/empreendimentos",
+              concluido: emps.length > 0 || onboardingInfo[2] > 0,
+            },
+            {
+              id: "equipe",
+              titulo: "3. Convidar equipe",
+              href: "/gestor/usuarios",
+              concluido: onboardingInfo[1] > 1,
+            },
+            {
+              id: "vitrine",
+              titulo: "4. Conferir Vitrine Pública",
+              href: onboardingInfo[0]?.slug ? `/vitrine/${onboardingInfo[0].slug}` : "/gestor/imoveis",
+              concluido: Boolean(onboardingInfo[0]?.slug && (emps.length > 0 || onboardingInfo[2] > 0)),
+            },
+            {
+              id: "leads",
+              titulo: "5. Cadastrar ou importar leads",
+              href: "/gestor/leads/importar",
+              concluido: leads.length > 0,
+            },
+          ]}
+        />
       )}
 
       <CardUltimosAcessos perfil={perfil} />

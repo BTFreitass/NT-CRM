@@ -175,10 +175,13 @@ model Empresa {
   asaasCustomerId       String?
   aceiteTermosEm        DateTime?
   versaoTermos          String?
+  logoUrl               String?
+  corPrimaria           String?
   ativa                 Boolean          @default(true)
   criadoEm              DateTime         @default(now())
 
   usuarios        Usuario[]
+  locacoes        ContratoLocacao[]
   imobiliarias    Imobiliaria[]
   correspondentes Correspondente[]
   empreendimentos Empreendimento[]
@@ -1507,4 +1510,30 @@ model EnvioDocumentoToken {
   empresa Empresa @relation(fields: [empresaId], references: [id])
 
   @@index([empresaId, preCadastroId])
+}
+
+/// Contrato de locação com repasse ao proprietário, índice de reajuste e vistorias.
+model ContratoLocacao {
+  id                String   @id @default(cuid())
+  empresaId         String
+  imovelReferencia  String
+  proprietarioNome  String
+  inquilinoNome     String
+  inquilinoTelefone String?
+  valorAluguel      Decimal  @db.Decimal(14, 2)
+  taxaAdmPercentual Decimal  @default(10) @db.Decimal(5, 2)
+  diaVencimento     Int      @default(10)
+  indiceReajuste    String   @default("IGP-M")
+  inicioVigencia    DateTime
+  fimVigencia       DateTime
+  vistoriaEntrada   String   @default("PENDENTE")
+  vistoriaSaida     String   @default("NAO_APLICAVEL")
+  status            String   @default("ATIVO")
+  observacoes       String?
+  criadoEm          DateTime @default(now())
+  atualizadoEm      DateTime @updatedAt
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@index([empresaId, status])
 }

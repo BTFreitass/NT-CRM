@@ -100,6 +100,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
           itens: [
             { titulo: "Minhas comissões", href: `${base}/comissoes` },
             { titulo: "Repasses", href: `${base}/repasses` },
+            { titulo: "Locações", href: `${base}/locacoes` },
             { titulo: "Simulador de financiamento", href: `${base}/simulador` },
           ],
         },
@@ -139,6 +140,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
           itens: [
             { titulo: "Comissões", href: `${base}/comissoes` },
             { titulo: "Repasses", href: `${base}/repasses` },
+            { titulo: "Locações", href: `${base}/locacoes` },
           ],
         },
         agenda,
@@ -186,6 +188,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
             { titulo: "Regras de comissão", href: `${base}/comissoes/regras` },
             { titulo: "Lotes de pagamento", href: `${base}/comissoes/lotes` },
             { titulo: "Financeiro interno", href: `${base}/financeiro` },
+            { titulo: "Locações", href: `${base}/locacoes` },
             { titulo: "Índices (INCC/IPCA/IGP-M)", href: `${base}/indices` },
             { titulo: "Seguros imobiliários", href: `${base}/seguros` },
             { titulo: "Assistência técnica", href: `${base}/pos-venda/assistencia` },
@@ -198,6 +201,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
         {
           titulo: "Configurações",
           itens: [
+            { titulo: "Identidade visual (White-Label)", href: `${base}/configuracoes/identidade` },
             { titulo: "Workflow", href: `${base}/configuracoes/workflow` },
             { titulo: "Grupos e permissões", href: `${base}/configuracoes/grupos` },
             { titulo: "Filas e roleta", href: `${base}/configuracoes/distribuicao` },

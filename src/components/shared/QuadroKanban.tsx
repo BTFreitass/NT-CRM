@@ -17,11 +17,13 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { AlarmClock, Calendar, GripVertical, Layers, MoreVertical } from "lucide-react";
+import { AlarmClock, Calendar, FileWarning, GripVertical, Layers, Loader2, MessageSquare, MoreVertical } from "lucide-react";
 import { toast } from "sonner";
 import type { Perfil } from "@/generated/prisma/enums";
 import { cancelarAction, moverAction } from "@/app/actions/workflow";
+import { listarMensagensAction, type MensagemChat } from "@/app/actions/mensagens";
 import type { EntidadeWorkflow } from "@/modules/workflow/workflow.service";
+import { Chat } from "@/components/shared/Chat";
 import { formatarMoeda } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -37,6 +39,7 @@ export type CardKanban = {
   dias: number;
   responsavel?: string | null;
   vencido?: boolean;
+  docsRecusados?: number;
   valorImovel?: number | null;
   parcelaEstimada?: number | null;
   /** Formato YYYY-MM para filtro e agrupamento mensal no Kanban. */
@@ -65,12 +68,14 @@ function Cartao({
   href,
   colunas,
   onMover,
+  onAbrirChat,
   arrastando,
 }: {
   card: CardKanban;
   href: string;
   colunas: ColunaKanban[];
   onMover: (para: string) => void;
+  onAbrirChat?: () => void;
   arrastando?: boolean;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: card.id });
@@ -122,9 +127,35 @@ function Cartao({
                 <AlarmClock className="size-3" /> vencido
               </span>
             )}
+            {Boolean(card.docsRecusados && card.docsRecusados > 0) && (
+              <span
+                className="inline-flex items-center gap-0.5 rounded bg-destructive/15 px-1.5 py-0.5 font-semibold text-destructive"
+                title="Há documento(s) recusado(s) aguardando reenvio"
+              >
+                <FileWarning className="size-3" /> {card.docsRecusados} recusado{card.docsRecusados === 1 ? "" : "s"}
+              </span>
+            )}
           </div>
         </div>
-        <DropdownMenu>
+        <div className="flex flex-col items-center gap-0.5">
+          {onAbrirChat && !arrastando && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-7 text-muted-foreground hover:text-primary"
+              title="Abrir chat rápido com Correspondente / Gestor"
+              aria-label={`Chat de ${card.titulo}`}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onAbrirChat();
+              }}
+            >
+              <MessageSquare className="size-3.5" />
+            </Button>
+          )}
+          <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" className="size-7" aria-label={`Mover ${card.titulo}`}>
               <MoreVertical className="size-4" />
@@ -139,6 +170,7 @@ function Cartao({
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
+        </div>
       </div>
     </div>
   );
@@ -192,12 +224,14 @@ export function QuadroKanban({
   base,
   rota,
   entidade,
+  usuarioId,
   colunas: inicial,
 }: {
   perfil: Perfil;
   base: string;
   rota: string;
   entidade: EntidadeWorkflow;
+  usuarioId?: string;
   colunas: ColunaKanban[];
 }) {
   const router = useRouter();
@@ -212,6 +246,23 @@ export function QuadroKanban({
   const [ativo, setAtivo] = useState<CardKanban | null>(null);
   const [cancela, setCancela] = useState<{ id: string; de: string; para: string } | null>(null);
   const [motivo, setMotivo] = useState("");
+  const [chatAberto, setChatAberto] = useState<{ id: string; titulo: string } | null>(null);
+  const [chatMsgs, setChatMsgs] = useState<MensagemChat[] | null>(null);
+  const entidadeChat =
+    entidade === "PreCadastro" || entidade === "Repasse" || entidade === "Reserva" ? entidade : null;
+
+  async function abrirChatRapido(card: CardKanban) {
+    if (!entidadeChat || !usuarioId) return;
+    setChatAberto({ id: card.id, titulo: card.titulo });
+    setChatMsgs(null);
+    const res = await listarMensagensAction(perfil, entidadeChat, card.id);
+    if (res.ok) {
+      setChatMsgs(res.data);
+    } else {
+      toast.error(res.erro);
+      setChatMsgs([]);
+    }
+  }
   const [, startTransition] = useTransition();
   const boardRef = useRef<HTMLDivElement | null>(null);
   const [deslizandoQuadro, setDeslizandoQuadro] = useState(false);
@@ -475,6 +526,7 @@ export function QuadroKanban({
                             href={`${base}/${rota}/${card.id}`}
                             colunas={colunas}
                             onMover={(para) => mover(card.id, para)}
+                            onAbrirChat={entidadeChat && usuarioId ? () => abrirChatRapido(card) : undefined}
                           />
                         ))}
                       </div>
@@ -488,6 +540,7 @@ export function QuadroKanban({
                       href={`${base}/${rota}/${card.id}`}
                       colunas={colunas}
                       onMover={(para) => mover(card.id, para)}
+                      onAbrirChat={entidadeChat && usuarioId ? () => abrirChatRapido(card) : undefined}
                     />
                   ))
                 )}
@@ -499,6 +552,33 @@ export function QuadroKanban({
           {ativo && <Cartao card={ativo} href="#" colunas={colunas} onMover={() => {}} arrastando />}
         </DragOverlay>
       </DndContext>
+
+      <Dialog open={!!chatAberto} onOpenChange={(o) => !o && setChatAberto(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <MessageSquare className="size-4 text-primary" />
+              Chat · {chatAberto?.titulo}
+            </DialogTitle>
+          </DialogHeader>
+          {chatAberto && entidadeChat && usuarioId && (
+            chatMsgs === null ? (
+              <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
+                <Loader2 className="size-4 animate-spin" /> Carregando mensagens…
+              </div>
+            ) : (
+              <Chat
+                key={chatAberto.id}
+                perfil={perfil}
+                entidade={entidadeChat}
+                id={chatAberto.id}
+                usuarioId={usuarioId}
+                iniciais={chatMsgs}
+              />
+            )
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!cancela} onOpenChange={(o) => !o && setCancela(null)}>
         <DialogContent>

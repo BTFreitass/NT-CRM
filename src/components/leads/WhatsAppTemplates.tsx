@@ -2,10 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ExternalLink, MessageCircle } from "lucide-react";
+import { ExternalLink, MessageCircle, Send } from "lucide-react";
 import type { Perfil } from "@/generated/prisma/enums";
 import { montarLinkWhatsApp, renderizarTemplateMensagem } from "@/modules/comercial/templates.regras";
-import { registrarInteracaoAction } from "@/app/actions/leads";
+import { enviarWhatsAppLeadAction } from "@/app/actions/whatsapp-envio";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -30,16 +30,18 @@ export function WhatsAppTemplates({
   const tpl = templates.find((t) => t.id === selecionado) ?? templates[0];
   const mensagem = tpl ? renderizarTemplateMensagem(tpl.texto, variaveis) : "";
 
-  function abrirWhatsApp() {
+  function enviarMensagem() {
     if (!telefone || !mensagem) return;
-    const url = montarLinkWhatsApp(telefone, mensagem);
-    window.open(url, "_blank", "noopener,noreferrer");
     startTransition(async () => {
-      const r = await registrarInteracaoAction(perfil, leadId, {
-        tipo: "WHATSAPP",
-        texto: `[Template: ${tpl.titulo}] ${mensagem}`,
-      });
-      if (r.ok) toast.success("WhatsApp aberto e interação registrada na timeline!");
+      const r = await enviarWhatsAppLeadAction(perfil, leadId, `[Template: ${tpl.titulo}] ${mensagem}`);
+      if (!r.ok) return void toast.error(r.erro);
+      if (r.data.modo === "api") {
+        toast.success("Mensagem enviada via API WhatsApp e registrada na timeline!");
+      } else {
+        const url = r.data.waUrl || montarLinkWhatsApp(telefone, mensagem);
+        window.open(url, "_blank", "noopener,noreferrer");
+        toast.success("WhatsApp aberto e interação registrada na timeline!");
+      }
     });
   }
 
@@ -66,8 +68,9 @@ export function WhatsAppTemplates({
           ))}
         </div>
         {mensagem && <p className="rounded border bg-background p-2.5 text-xs text-muted-foreground">{mensagem}</p>}
-        <Button type="button" size="sm" disabled={pendente} onClick={abrirWhatsApp} className="w-fit bg-emerald-600 hover:bg-emerald-700 text-white">
-          <ExternalLink className="size-3.5" /> Abrir no WhatsApp e registrar interação
+        <Button type="button" size="sm" disabled={pendente} onClick={enviarMensagem} className="w-fit bg-emerald-600 hover:bg-emerald-700 text-white">
+          <Send className="size-3.5" /> Enviar no WhatsApp (API ou Web) e registrar
+          <ExternalLink className="size-3 opacity-75" />
         </Button>
       </CardContent>
     </Card>

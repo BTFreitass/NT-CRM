@@ -50,13 +50,14 @@ Presentes em todas as telas autenticadas do sistema (`AppShell`):
 
 1. **Seletor de Painel:** Alterna instantaneamente entre os perfis permitidos ao usuário.
 2. **Busca Inteligente (Lupa / `Ctrl+K` ou `Alt+G`):** Encontra leads, pessoas (por nome, telefone ou CPF), empreendimentos, telas do sistema e exibe automaticamente os **Últimos Acessos** quando o campo está vazio.
-3. **Central de Mensagens (Ícone de Chat):** Caixa de mensagens estilo WhatsApp Web reunindo todas as conversas de Pré-cadastros, Repasses e Reservas entre Gestor, Coordenador, Imobiliária, Corretor e Correspondente — com respostas rápidas em 1 clique e notificação instantânea.
+3. **Central de Mensagens (Ícone de Chat):** Caixa de mensagens estilo WhatsApp Web reunindo todas as conversas de Pré-cadastros, Repasses e Reservas entre Gestor, Coordenador, Imobiliária, Corretor e Correspondente — com respostas rápidas em 1 clique, notificação instantânea e **badge numérico de mensagens não lidas**.
 4. **Calculadora Financeira Rápida (Ícone de Calculadora):** Abre um modal de qualquer tela com o simulador completo (PRICE/SAC, presets Minha Casa Minha Vida Faixas 1 a 4 + SBPE, FGTS, subsídio e botão de envio formatado para o WhatsApp).
 5. **Modo Privacidade LGPD (Ícone de Olho):** Em 1 clique desfoca telefones, e-mails, CPFs e links de WhatsApp na tela para reuniões presenciais ou compartilhamento de tela (basta passar o mouse sobre o dado para revelar temporariamente).
 6. **Ajuda Contextual (Ícone `?`):** Ao passar o cursor ou clicar, exibe uma explicação objetiva do que a tela atual faz e uma dica prática de uso.
-7. **Sino de Notificações:** Alertas em tempo real de novas mensagens, mudanças de etapa, aprovações e vencimentos.
+7. **Sino de Notificações:** Alertas em tempo real de novas mensagens, mudanças de etapa, aprovações e vencimentos, com **filtro "Todas / Só não lidas"**.
 8. **Últimos Acessos Automáticos:** Registra as últimas 6 telas visitadas por painel e exibe atalhos rápidos no Início do painel (com botão **Limpar**) e na Busca Global.
-9. **Menu do Usuário:** Troca de tema (Claro/Escuro), Meus Dados (troca de senha e 2FA TOTP) e sair.
+9. **Menu Inferior Mobile (PWA App-like):** No celular, barra fixa inferior estilo aplicativo nativo com atalhos rápidos (Início, Kanban/Pastas, Espelho, Chat e Agenda).
+10. **Menu do Usuário:** Troca de tema (Claro/Escuro), Meus Dados (troca de senha e 2FA TOTP) e sair.
 
 ---
 
@@ -80,11 +81,13 @@ Presentes em todas as telas autenticadas do sistema (`AppShell`):
   - Cada card exibe valor estimado do imóvel, parcela mensal estimada, score, prazo de SLA e tags.
 - **Ficha do Lead (`/leads/[id]`):**
   - Histórico completo (timeline de anotações, ligações, WhatsApp, e-mails, visitas e tarefas).
-  - Templates de WhatsApp em 1 clique.
+  - **Botão "Abrir pasta / Falar com Correspondente"** direto no cabeçalho quando o lead já possui pré-cadastro.
+  - **Cadência Automática de Follow-up ("Gerar cadência"):** cria em 1 clique as tarefas programadas D+0 (WhatsApp), D+1 (Ligação), D+3 (Simulação) e D+7 (Reaquecimento) na agenda.
+  - Templates de WhatsApp em 1 clique com **envio real via API WhatsApp** (Evolution API / Z-API / Cloud API quando configurada em Integrações) ou fallback automático para WhatsApp Web.
   - **Match Inteligente:** Cruza a renda familiar informada com as unidades disponíveis e sugere os imóveis compatíveis, permitindo selecionar 2 ou 3 opções para gerar um link comparativo lado a lado (`/comparar/[slug]`).
 - **Importação de Planilha CSV (`/gestor/leads/importar`):** Importação em lote com modelo pronto, deduplicação automática por CPF/telefone/e-mail e opção de envio direto para a roleta de distribuição.
 - **Funil de Vendas (`/funil`):** Taxas de conversão e gargalos entre cada etapa do processo comercial.
-- **Agenda e Tarefas (`/agenda`):** Visão diária, semanal e mensal com controle de tarefas concluídas e atrasadas.
+- **Agenda e Tarefas (`/agenda`):** Visão diária, semanal e mensal com controle de tarefas concluídas e atrasadas, além de botões de 1 clique para **Adicionar ao Google Calendar** e **Enviar lembrete de visita no WhatsApp**.
 
 ---
 
@@ -109,8 +112,10 @@ Presentes em todas as telas autenticadas do sistema (`AppShell`):
 
 ### 6.1 Kanban Unificado: Gestor = Correspondente
 - Tanto **Pré-cadastros (`/pre-cadastros/kanban`)** quanto **Repasses (`/repasses/kanban`)** compartilham exatamente a **mesma visualização rica** para Gestor, Coordenador, Imobiliária, Corretor e Correspondente:
+  - Botão **"+ Subir pasta"** direto no topo da tela de Pré-cadastros para criar pastas sem precisar abrir a ficha do lead antes.
+  - **Chat rápido direto no card do Kanban** (ícone de mensagem nos cards de Pré-cadastros, Repasses e Reservas) para falar com o Correspondente sem sair do quadro.
   - Barra superior com total de processos, volume financeiro (R$) e vencidos (SLA).
-  - Progresso de documentos direto no card (**`Docs: X/Y aprov.`**).
+  - Progresso de documentos direto no card (**`Docs: X/Y aprov.`**) e **alerta vermelho de documentos recusados** (`X recusado(s)`).
   - Valor do imóvel/financiamento, parcela estimada e filtro mensal.
   - Movimentação drag-and-drop respeitando regras de workflow e documentos obrigatórios.
 
@@ -121,7 +126,7 @@ Presentes em todas as telas autenticadas do sistema (`AppShell`):
 
 ### 6.3 Reservas, Propostas e Assinatura Eletrônica
 - **Reservas (`/reservas` e `/reservas/kanban`):** Trava única no banco de dados (impede duas reservas ativas na mesma unidade), validade automática, aprovação comercial, associados (cônjuge, compositor de renda, cocomprador) e plano de parcelas.
-- **Proposta Web/PDF (`/proposta/[id]`):** Visualização limpa e imprimível da proposta comercial.
+- **Proposta Web/PDF com Aceite Online (`/proposta/[id]`):** Visualização limpa e imprimível da proposta comercial com **botão para o comprador aceitar online pelo celular**, gravando auditoria no Histórico e notificando corretor e gestores imediatamente.
 - **Modelos de Contrato (`/gestor/contratos/modelos`):** Templates dinâmicos preenchidos automaticamente com os dados do comprador e da unidade.
 - **Assinatura Eletrônica Nativa (`/gestor/assinaturas` e `/assinar/[token]`):** Geração de link seguro para assinatura pelo celular ou computador com registro de IP, data/hora e hash criptográfico SHA-256.
 
@@ -138,6 +143,7 @@ Presentes em todas as telas autenticadas do sistema (`AppShell`):
   - Geração automática na venda, estorno automático em caso de distrato e suporte a cessão.
   - Fechamento de lotes de pagamento e controle de nota fiscal.
 - **Financeiro Interno (`/gestor/financeiro`):** Contas a pagar e receber da imobiliária (tráfego pago, aluguel, equipe, receitas) com visão previsto x realizado.
+- **Gestão de Locações (`/gestor/locacoes`, `/imobiliaria/locacoes`, `/corretor/locacoes`):** Contratos de aluguel, cálculo automático de taxa de administração e repasse líquido ao proprietário, reajuste por índice (IGP-M/IPCA/INCC) em 1 clique e controle de vistoria de entrada/saída.
 - **Índices de Reajuste (`/gestor/indices`):** Cadastro mensal de INCC, IPCA e IGP-M com calculadora de correção acumulada.
 - **Seguros Imobiliários (`/gestor/seguros`):** Controle de apólices e vigências de Seguro Fiança, Incêndio e Habitacional.
 - **Assistência Técnica (`/gestor/pos-venda/assistencia`):** Gestão de chamados abertos pelos compradores pós-entrega.
@@ -182,6 +188,8 @@ Todas as páginas públicas são isoladas por `slug` da empresa:
 
 ## 10. Administração, Equipes, Automação e Segurança
 
+- **Onboarding Guiado (5 Passos):** Checklist automático no Início do Gestor guiando identidade visual, 1º empreendimento/imóvel, convite da equipe, Vitrine Pública e importação de leads.
+- **Identidade Visual / White-Label (`/gestor/configuracoes/identidade`):** Personalização por empresa do nome comercial, URL da logo e cor principal aplicados dinamicamente nos painéis.
 - **Usuários e Equipes:**
   - Gestor cadastra usuários, imobiliárias e correspondentes (`/gestor/usuarios`, `/gestor/correspondentes`).
   - Imobiliária gerencia a própria equipe (`/imobiliaria/equipe`).
@@ -209,4 +217,5 @@ Todas as páginas públicas são isoladas por `slug` da empresa:
 | 01/12/2026 | `8826c80` / `328fe8d` | Perfil Coordenador (29 rotas), Equipe do Correspondente, Grupos de Permissão, Central de Mensagens, Busca `Ctrl+K` + Ajuda `?`, Dashboards personalizáveis com Raio-X dos Corretores, Avaliador PDF, Assinatura Eletrônica Nativa, Upload Público de Documentos, Quadro de Chaves, Financeiro Interno, Índices, Seguros e Academia. |
 | 01/12/2026 | `a927b04` | Kanban unificado Gestor ↔ Correspondente (progresso de documentos, valores e barra de resumo), Espelho de Vendas com legenda clicável, Calculadora Financeira Rápida na barra superior, Modo Privacidade LGPD e Últimos Acessos automáticos. |
 | 02/12/2026 | `8ee6358` | Criação do Manual Oficial do Sistema (`MANUAL_DO_SISTEMA.md`) com atualização contínua a cada nova entrega. |
-| 02/12/2026 | Atual | Adicionado deslize horizontal segurando e arrastando o fundo/cabeçalho dos quadros Kanban (Grab-to-Scroll) em todos os painéis. |
+| 02/12/2026 | `898ac66` / `cfaacc1` | Deslize horizontal no Kanban (Grab-to-Scroll) e correção de cleanup no Chat ao trocar de abas. |
+| 02/12/2026 | Atual | Suite completa de 3 blocos: Chat rápido direto nos cards do Kanban, alerta de docs recusados, botão "Subir pasta", atalho de pasta na Ficha do Lead, filtro de notificações + badge no Chat, Cadência D+0..D+7, Aceite Online de Proposta, Agenda Google Calendar + WhatsApp, Módulo de Locações, Onboarding 5 passos, White-Label por empresa, envio WhatsApp API/Web e Barra Mobile PWA. |

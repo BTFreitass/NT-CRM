@@ -127,11 +127,12 @@ async function Quadro({ ctx, base, perfil, filtro }: { ctx: Ctx; base: string; p
           select: { entidadeId: true, status: true },
         })
       : [];
-  const docMap = new Map<string, { total: number; aprovados: number }>();
+  const docMap = new Map<string, { total: number; aprovados: number; recusados: number }>();
   for (const d of docs) {
-    const cur = docMap.get(d.entidadeId) ?? { total: 0, aprovados: 0 };
+    const cur = docMap.get(d.entidadeId) ?? { total: 0, aprovados: 0, recusados: 0 };
     cur.total += 1;
     if (d.status === "OK") cur.aprovados += 1;
+    if (d.status === "RECUSADO") cur.recusados += 1;
     docMap.set(d.entidadeId, cur);
   }
 
@@ -141,6 +142,7 @@ async function Quadro({ ctx, base, perfil, filtro }: { ctx: Ctx; base: string; p
       base={base}
       rota="repasses"
       entidade="Repasse"
+      usuarioId={ctx.usuarioId}
       colunas={colunas.map((c) => ({
         id: c.situacao.id,
         nome: c.situacao.nome,
@@ -161,6 +163,7 @@ async function Quadro({ ctx, base, perfil, filtro }: { ctx: Ctx; base: string; p
               `${x.banco ?? "Banco não definido"}${x.correspondente?.razaoSocial ? ` · ${x.correspondente.razaoSocial}` : ""}`,
             ],
             indicador: dc ? `Docs: ${dc.aprovados}/${dc.total} aprov.` : "0 docs",
+            docsRecusados: dc?.recusados ?? 0,
             responsavel: x.reserva.corretor.nome,
             dias: diasDesde(x.criadoEm),
             vencido: !!x.vencimentoEm && x.vencimentoEm.getTime() < agora && !x.situacao.finaliza,

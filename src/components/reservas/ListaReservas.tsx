@@ -137,6 +137,7 @@ async function Quadro({ ctx, base, perfil, filtro }: { ctx: Ctx; base: string; p
       base={base}
       rota="reservas"
       entidade="Reserva"
+      usuarioId={ctx.usuarioId}
       colunas={colunas.map((c) => ({
         id: c.situacao.id,
         nome: `${c.situacao.nome}${c.valor ? ` · ${formatarMoeda(c.valor).replace(",00", "")}` : ""}`,

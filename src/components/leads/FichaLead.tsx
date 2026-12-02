@@ -18,10 +18,15 @@ const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
 export async function FichaLead({ perfil, id, aba }: { perfil: Perfil; id: string; aba?: string }) {
   const ctx = await exigirContexto(perfil);
-  const [f, templates, empresa] = await Promise.all([
+  const [f, templates, empresa, pastaExistente] = await Promise.all([
     fichaLead(ctx, id),
     listarTemplatesAtivos(ctx.empresaId),
     prisma.empresa.findUnique({ where: { id: ctx.empresaId }, select: { slug: true } }),
+    prisma.preCadastro.findFirst({
+      where: { empresaId: ctx.empresaId, leadId: id },
+      orderBy: { criadoEm: "desc" },
+      select: { id: true },
+    }),
   ]);
   if (!f) notFound();
   const { lead, opcoes } = f;
@@ -45,6 +50,7 @@ export async function FichaLead({ perfil, id, aba }: { perfil: Perfil; id: strin
         agora={agora}
         base={base}
         renda={p.rendaFamiliar ? String(Number(p.rendaFamiliar)).replace(".", ",") : ""}
+        preCadastroId={pastaExistente?.id ?? null}
         lead={{
           id: lead.id,
           nome: p.nome,

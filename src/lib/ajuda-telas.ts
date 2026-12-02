@@ -6,6 +6,20 @@ export interface AjudaTela {
 
 const AJUDA_POR_SUFIXO: Array<{ teste: (path: string) => boolean; ajuda: AjudaTela }> = [
   {
+    teste: (p) => p.endsWith("/locacoes"),
+    ajuda: {
+      titulo: "Gestão de Locações",
+      resumo: "Controle contratos de aluguel, taxa de administração, repasse líquido ao proprietário, reajustes (IGP-M/IPCA/INCC) e vistorias.",
+    },
+  },
+  {
+    teste: (p) => p.endsWith("/configuracoes/identidade"),
+    ajuda: {
+      titulo: "Identidade Visual (White-Label)",
+      resumo: "Personalize a logo, o nome comercial e a cor principal da sua empresa em todos os painéis, Propostas e Vitrine Pública.",
+    },
+  },
+  {
     teste: (p) => p.endsWith("/mensagens"),
     ajuda: {
       titulo: "Central de Mensagens (Gestor ↔ Correspondente ↔ Corretor)",

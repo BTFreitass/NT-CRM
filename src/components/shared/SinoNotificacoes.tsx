@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Bell } from "lucide-react";
 import type { Perfil } from "@/generated/prisma/enums";
 import { marcarNotificacoesLidasAction } from "@/app/actions/shell";
@@ -14,6 +14,8 @@ type Item = { id: string; titulo: string; texto: string; link: string | null; li
 
 export function SinoNotificacoes({ perfil, naoLidas, itens }: { perfil: Perfil; naoLidas: number; itens: Item[] }) {
   const [pendente, startTransition] = useTransition();
+  const [soNaoLidas, setSoNaoLidas] = useState(false);
+  const visiveis = soNaoLidas ? itens.filter((i) => !i.lida) : itens;
 
   return (
     <Popover>
@@ -29,7 +31,19 @@ export function SinoNotificacoes({ perfil, naoLidas, itens }: { perfil: Perfil; 
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-0">
         <div className="flex items-center justify-between border-b px-3 py-2">
-          <p className="text-sm font-semibold">Notificações</p>
+          <div className="flex items-center gap-2">
+            <p className="text-sm font-semibold">Notificações</p>
+            <button
+              type="button"
+              onClick={() => setSoNaoLidas((v) => !v)}
+              className={cn(
+                "rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors",
+                soNaoLidas ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {soNaoLidas ? "Só não lidas" : "Todas"}
+            </button>
+          </div>
           {naoLidas > 0 && (
             <Button
               variant="link"
@@ -38,13 +52,17 @@ export function SinoNotificacoes({ perfil, naoLidas, itens }: { perfil: Perfil; 
               disabled={pendente}
               onClick={() => startTransition(async () => void (await marcarNotificacoesLidasAction(perfil)))}
             >
-              Marcar todas como lidas
+              Marcar lidas
             </Button>
           )}
         </div>
         <div className="max-h-96 overflow-y-auto">
-          {itens.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground">Nenhuma notificação.</p>}
-          {itens.map((n) => {
+          {visiveis.length === 0 && (
+            <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+              {soNaoLidas ? "Nenhuma notificação não lida." : "Nenhuma notificação."}
+            </p>
+          )}
+          {visiveis.map((n) => {
             const conteudo = (
               <div className={cn("border-b px-3 py-2 last:border-0", !n.lida && "bg-primary/5")}>
                 <p className="text-sm font-medium">{n.titulo}</p>
