@@ -141,12 +141,12 @@ export async function quadroKanban(ctx: Contexto, filtroBruto: unknown) {
             empreendimento: { select: { id: true, nome: true } },
             reservas: {
               where: { distratadaEm: null },
-              select: { valorTotal: true },
+              select: { id: true, valorTotal: true },
               orderBy: { criadoEm: "desc" },
               take: 1,
             },
             preCadastros: {
-              select: { valorAvaliacao: true, valorFinanciamento: true },
+              select: { id: true, valorAvaliacao: true, valorFinanciamento: true },
               orderBy: { criadoEm: "desc" },
               take: 1,
             },

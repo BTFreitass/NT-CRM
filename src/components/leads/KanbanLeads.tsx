@@ -63,6 +63,7 @@ export async function KanbanLeads({
         base={base}
         rota="leads"
         entidade="Lead"
+        usuarioId={ctx.usuarioId}
         colunas={colunas.map((c) => ({
           id: c.situacao.id,
           nome: c.situacao.nome,
@@ -78,6 +79,12 @@ export async function KanbanLeads({
             const parcelaEstimada = valorImovel ? calcularParcelaEstimada(valorImovel) : null;
             const mes = formatarMes(l.criadoEm);
 
+            const chatTarget = l.preCadastros[0]?.id
+              ? ({ entidade: "PreCadastro", id: l.preCadastros[0].id } as const)
+              : l.reservas[0]?.id
+                ? ({ entidade: "Reserva", id: l.reservas[0].id } as const)
+                : undefined;
+
             return {
               id: l.id,
               titulo: l.pessoa.nome,
@@ -86,6 +93,7 @@ export async function KanbanLeads({
               responsavel: l.corretor?.nome ?? null,
               dias: diasDesde(l.criadoEm),
               vencido: !!l.vencimentoEm && l.vencimentoEm.getTime() < agora,
+              chatTarget,
               valorImovel,
               parcelaEstimada,
               mesChave: mes.chave,

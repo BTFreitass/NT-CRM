@@ -40,6 +40,8 @@ export type CardKanban = {
   responsavel?: string | null;
   vencido?: boolean;
   docsRecusados?: number;
+  /** Permite abrir chat rápido de uma entidade vinculada (ex.: Lead com Pré-cadastro ou Reserva). */
+  chatTarget?: { entidade: "PreCadastro" | "Reserva" | "Repasse"; id: string };
   valorImovel?: number | null;
   parcelaEstimada?: number | null;
   /** Formato YYYY-MM para filtro e agrupamento mensal no Kanban. */
@@ -246,16 +248,27 @@ export function QuadroKanban({
   const [ativo, setAtivo] = useState<CardKanban | null>(null);
   const [cancela, setCancela] = useState<{ id: string; de: string; para: string } | null>(null);
   const [motivo, setMotivo] = useState("");
-  const [chatAberto, setChatAberto] = useState<{ id: string; titulo: string } | null>(null);
+  const [chatAberto, setChatAberto] = useState<{
+    entidade: "PreCadastro" | "Reserva" | "Repasse";
+    id: string;
+    titulo: string;
+  } | null>(null);
   const [chatMsgs, setChatMsgs] = useState<MensagemChat[] | null>(null);
   const entidadeChat =
     entidade === "PreCadastro" || entidade === "Repasse" || entidade === "Reserva" ? entidade : null;
 
+  function resolverAlvoChat(card: CardKanban): { entidade: "PreCadastro" | "Reserva" | "Repasse"; id: string } | null {
+    if (card.chatTarget) return card.chatTarget;
+    if (entidadeChat) return { entidade: entidadeChat, id: card.id };
+    return null;
+  }
+
   async function abrirChatRapido(card: CardKanban) {
-    if (!entidadeChat || !usuarioId) return;
-    setChatAberto({ id: card.id, titulo: card.titulo });
+    const alvo = resolverAlvoChat(card);
+    if (!alvo || !usuarioId) return;
+    setChatAberto({ entidade: alvo.entidade, id: alvo.id, titulo: card.titulo });
     setChatMsgs(null);
-    const res = await listarMensagensAction(perfil, entidadeChat, card.id);
+    const res = await listarMensagensAction(perfil, alvo.entidade, alvo.id);
     if (res.ok) {
       setChatMsgs(res.data);
     } else {
@@ -526,7 +539,7 @@ export function QuadroKanban({
                             href={`${base}/${rota}/${card.id}`}
                             colunas={colunas}
                             onMover={(para) => mover(card.id, para)}
-                            onAbrirChat={entidadeChat && usuarioId ? () => abrirChatRapido(card) : undefined}
+                            onAbrirChat={usuarioId && resolverAlvoChat(card) ? () => abrirChatRapido(card) : undefined}
                           />
                         ))}
                       </div>
@@ -540,7 +553,7 @@ export function QuadroKanban({
                       href={`${base}/${rota}/${card.id}`}
                       colunas={colunas}
                       onMover={(para) => mover(card.id, para)}
-                      onAbrirChat={entidadeChat && usuarioId ? () => abrirChatRapido(card) : undefined}
+                      onAbrirChat={usuarioId && resolverAlvoChat(card) ? () => abrirChatRapido(card) : undefined}
                     />
                   ))
                 )}
@@ -561,16 +574,16 @@ export function QuadroKanban({
               Chat · {chatAberto?.titulo}
             </DialogTitle>
           </DialogHeader>
-          {chatAberto && entidadeChat && usuarioId && (
+          {chatAberto && usuarioId && (
             chatMsgs === null ? (
               <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
                 <Loader2 className="size-4 animate-spin" /> Carregando mensagens…
               </div>
             ) : (
               <Chat
-                key={chatAberto.id}
+                key={`${chatAberto.entidade}-${chatAberto.id}`}
                 perfil={perfil}
-                entidade={entidadeChat}
+                entidade={chatAberto.entidade}
                 id={chatAberto.id}
                 usuarioId={usuarioId}
                 iniciais={chatMsgs}
