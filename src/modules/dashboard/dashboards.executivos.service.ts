@@ -26,8 +26,21 @@ export async function obterDashboardsExecutivos(ctx: Contexto) {
   const corte48h = new Date(agora.getTime() - 48 * 3_600_000);
   const inicioMesAtual = new Date(agora.getFullYear(), agora.getMonth(), 1);
 
-  const [leads, reservas, situacoesLead, tabelasAtivas, unidades, preCadastros, repasses, pesquisasNps] =
-    await Promise.all([
+  const competenciaAtual = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, "0")}`;
+
+  const [
+    leads,
+    reservas,
+    situacoesLead,
+    tabelasAtivas,
+    unidades,
+    preCadastros,
+    repasses,
+    pesquisasNps,
+    interacoesEquipe,
+    documentosEquipe,
+    metasMes,
+  ] = await Promise.all([
       prisma.lead.findMany({
         where: escopoLead(ctx),
         select: {
@@ -83,6 +96,8 @@ export async function obterDashboardsExecutivos(ctx: Contexto) {
       prisma.preCadastro.findMany({
         where: escopoPreCadastro(ctx),
         select: {
+          corretorId: true,
+          corretor: { select: { id: true, nome: true } },
           valorFinanciamento: true,
           valorAvaliacao: true,
           situacao: { select: { nome: true, cor: true, finaliza: true, cancela: true } },
@@ -99,6 +114,18 @@ export async function obterDashboardsExecutivos(ctx: Contexto) {
       prisma.pesquisaSatisfacao.findMany({
         where: { empresaId: ctx.empresaId, nota: { not: null } },
         select: { nota: true },
+      }),
+      prisma.interacao.findMany({
+        where: { empresaId: ctx.empresaId, lead: escopoLead(ctx) },
+        select: { usuarioId: true, tipo: true },
+      }),
+      prisma.documento.findMany({
+        where: { empresaId: ctx.empresaId, entidade: "PreCadastro" },
+        select: { enviadoPorId: true },
+      }),
+      prisma.metaComercial.findMany({
+        where: { empresaId: ctx.empresaId, competencia: competenciaAtual, corretorId: { not: null } },
+        select: { corretorId: true, metaVgv: true },
       }),
     ]);
 
@@ -222,27 +249,88 @@ export async function obterDashboardsExecutivos(ctx: Contexto) {
     { chave: "BLOQUEADA", nome: "Bloqueadas", cor: "#71717a", quantidade: contEstoque.BLOQUEADA },
   ];
 
-  // Ranking de Corretores
-  const corrMap = new Map<string, { nome: string; leads: number; vendas: number; vgv: number }>();
+  // Ranking detalhado de Corretores (Leads, Interações/Visitas, Pastas Subidas, Aprovações, Vendas, VGV, SLA e Meta)
+  const metaPorCorretor = new Map(metasMes.map((m) => [m.corretorId!, Number(m.metaVgv)]));
+  const corrMap = new Map<
+    string,
+    {
+      id: string;
+      nome: string;
+      leads: number;
+      leadsParados48h: number;
+      interacoes: number;
+      visitas: number;
+      pastasSubidas: number;
+      pastasAprovadas: number;
+      documentosEnviados: number;
+      vendas: number;
+      vgv: number;
+    }
+  >();
+
+  const garantirCorr = (id: string, nome: string) => {
+    const cur = corrMap.get(id);
+    if (cur) return cur;
+    const novo = {
+      id,
+      nome,
+      leads: 0,
+      leadsParados48h: 0,
+      interacoes: 0,
+      visitas: 0,
+      pastasSubidas: 0,
+      pastasAprovadas: 0,
+      documentosEnviados: 0,
+      vendas: 0,
+      vgv: 0,
+    };
+    corrMap.set(id, novo);
+    return novo;
+  };
+
   for (const l of leads) {
     if (!l.corretor) continue;
-    const cur = corrMap.get(l.corretor.id) ?? { nome: l.corretor.nome, leads: 0, vendas: 0, vgv: 0 };
+    const cur = garantirCorr(l.corretor.id, l.corretor.nome);
     cur.leads += 1;
-    corrMap.set(l.corretor.id, cur);
+    if (!l.situacao.finaliza && !l.situacao.cancela && l.atualizadoEm <= corte48h) {
+      cur.leadsParados48h += 1;
+    }
+  }
+  for (const p of preCadastros) {
+    if (!p.corretor) continue;
+    const cur = garantirCorr(p.corretor.id, p.corretor.nome);
+    cur.pastasSubidas += 1;
+    if (p.situacao.finaliza) cur.pastasAprovadas += 1;
   }
   for (const r of reservas) {
-    const cur = corrMap.get(r.corretor.id) ?? { nome: r.corretor.nome, leads: 0, vendas: 0, vgv: 0 };
+    const cur = garantirCorr(r.corretor.id, r.corretor.nome);
     cur.vendas += 1;
     cur.vgv += Number(r.valorTotal);
-    corrMap.set(r.corretor.id, cur);
   }
+  for (const it of interacoesEquipe) {
+    const cur = corrMap.get(it.usuarioId);
+    if (!cur) continue;
+    cur.interacoes += 1;
+    if (it.tipo === "VISITA") cur.visitas += 1;
+  }
+  for (const doc of documentosEquipe) {
+    const cur = corrMap.get(doc.enviadoPorId);
+    if (cur) cur.documentosEnviados += 1;
+  }
+
   const rankingCorretores = Array.from(corrMap.values())
-    .map((c) => ({
-      ...c,
-      conversao: c.leads > 0 ? Number(((c.vendas / c.leads) * 100).toFixed(1)) : 0,
-    }))
-    .sort((a, b) => b.vgv - a.vgv || b.vendas - a.vendas || b.leads - a.leads)
-    .slice(0, 6);
+    .map((c) => {
+      const metaVgv = metaPorCorretor.get(c.id) ?? 0;
+      return {
+        ...c,
+        conversao: c.leads > 0 ? Number(((c.vendas / c.leads) * 100).toFixed(1)) : 0,
+        conversaoPasta: c.leads > 0 ? Number(((c.pastasSubidas / c.leads) * 100).toFixed(1)) : 0,
+        taxaAprovacaoPasta: c.pastasSubidas > 0 ? Math.round((c.pastasAprovadas / c.pastasSubidas) * 100) : 0,
+        metaVgv,
+        percentualMeta: metaVgv > 0 ? Math.min(200, Math.round((c.vgv / metaVgv) * 100)) : 0,
+      };
+    })
+    .sort((a, b) => b.vgv - a.vgv || b.pastasSubidas - a.pastasSubidas || b.leads - a.leads);
 
   // Pipeline de Crédito & Repasse (CCA)
   const preAtivos = preCadastros.filter((p) => !p.situacao.cancela);

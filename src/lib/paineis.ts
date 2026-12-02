@@ -90,6 +90,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
     case "CORRETOR":
       return [
         { titulo: "Início", href: base },
+        { titulo: "Meu Desempenho", href: `${base}/dashboards` },
         leads,
         preCadastros,
         disponibilidade,

@@ -59,7 +59,24 @@ interface DadosDashboardExecutivo {
   origens: Array<{ origem: string; quantidade: number; percentual: number }>;
   empreendimentos: Array<{ nome: string; leads: number; reservas: number; vgv: number }>;
   estoqueUnidades: Array<{ chave: string; nome: string; cor: string; quantidade: number }>;
-  rankingCorretores: Array<{ nome: string; leads: number; vendas: number; vgv: number; conversao: number }>;
+  rankingCorretores: Array<{
+    id: string;
+    nome: string;
+    leads: number;
+    leadsParados48h: number;
+    interacoes: number;
+    visitas: number;
+    pastasSubidas: number;
+    pastasAprovadas: number;
+    documentosEnviados: number;
+    vendas: number;
+    vgv: number;
+    conversao: number;
+    conversaoPasta: number;
+    taxaAprovacaoPasta: number;
+    metaVgv: number;
+    percentualMeta: number;
+  }>;
   qualidadeLeads: Array<{ classe: string; cor: string; quantidade: number; percentual: number }>;
   creditoRepasse: {
     preTotal: number;
@@ -104,7 +121,7 @@ const WIDGETS_PADRAO: { id: WidgetId; titulo: string; aba: Exclude<AbaDashboard,
   { id: "linhas_comparativo", titulo: "Evolução Comparativa (Linhas: Leads x Vendas)", aba: "GERENCIAL", larguraPadrao: 2 },
   { id: "estoque_donut", titulo: "Estoque de Unidades (Rosca)", aba: "CREDITO", larguraPadrao: 1 },
   { id: "credito_repasse", titulo: "Crédito & Repasses (CCA)", aba: "CREDITO", larguraPadrao: 1 },
-  { id: "ranking_corretores", titulo: "Performance de Corretores", aba: "GERENCIAL", larguraPadrao: 1 },
+  { id: "ranking_corretores", titulo: "Performance de Corretores (Leads · Pastas · VGV)", aba: "GERENCIAL", larguraPadrao: 2 },
   { id: "origens", titulo: "Leads por Origem", aba: "CRM", larguraPadrao: 1 },
   { id: "leads_mes", titulo: "Leads recebidos por mês", aba: "CRM", larguraPadrao: 1 },
   { id: "vgv_mes", titulo: "VGV gerado por mês", aba: "GERENCIAL", larguraPadrao: 1 },
@@ -217,6 +234,7 @@ export function DashboardsExecutivos({
   const storageKey = `ntcrm_dashboard_cfg_${base}`;
   const [editando, setEditando] = useState(false);
   const [abaAtiva, setAbaAtiva] = useState<AbaDashboard>("TODOS");
+  const [ordemCorretor, setOrdemCorretor] = useState<"vgv" | "pastasSubidas" | "leads" | "conversao">("vgv");
 
   const rawSalvo = useSyncExternalStore(
     (onChange) => {
@@ -491,49 +509,143 @@ export function DashboardsExecutivos({
         );
       }
 
-      case "ranking_corretores":
+      case "ranking_corretores": {
+        const ordenados = [...rankingCorretores].sort((a, b) => b[ordemCorretor] - a[ordemCorretor] || b.vgv - a.vgv);
+        const totalPastas = rankingCorretores.reduce((acc, c) => acc + c.pastasSubidas, 0);
+        const totalAprovadas = rankingCorretores.reduce((acc, c) => acc + c.pastasAprovadas, 0);
+        const totalVisitas = rankingCorretores.reduce((acc, c) => acc + c.visitas, 0);
         return (
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Award className="size-4 text-primary" /> Performance da Equipe de Corretores
-              </CardTitle>
-              <CardDescription>VGV realizado, volume de vendas, leads e taxa de conversão por corretor.</CardDescription>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Award className="size-4 text-primary" /> Raio-X de Performance dos Corretores
+                  </CardTitle>
+                  <CardDescription>
+                    Acompanhe leads, atendimentos, visitas, <strong>pastas subidas (pré-cadastros)</strong>, aprovações, vendas, VGV e meta.
+                  </CardDescription>
+                </div>
+                <div className="flex flex-wrap gap-1 text-[11px]">
+                  {(
+                    [
+                      ["vgv", "Por VGV"],
+                      ["pastasSubidas", "Por Pastas"],
+                      ["leads", "Por Leads"],
+                      ["conversao", "Por Conversão"],
+                    ] as const
+                  ).map(([k, rotulo]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setOrdemCorretor(k)}
+                      className={`rounded-full px-2.5 py-0.5 font-medium transition-colors ${
+                        ordemCorretor === k
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-muted text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {rotulo}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                <Badge variant="outline">Pastas subidas: {totalPastas}</Badge>
+                <Badge variant="outline" className="border-emerald-500/40 text-emerald-600 dark:text-emerald-400">
+                  Pastas aprovadas: {totalAprovadas}
+                </Badge>
+                <Badge variant="outline">Visitas registradas: {totalVisitas}</Badge>
+              </div>
             </CardHeader>
             <CardContent className="grid gap-3">
-              {rankingCorretores.length === 0 ? (
+              {ordenados.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Sem movimentação de corretores ainda.</p>
               ) : (
-                rankingCorretores.map((c, idx) => {
-                  const pctBar = Math.max(6, Math.round((c.vgv / maxVgvCorr) * 100));
-                  return (
-                    <div key={c.nome} className="grid gap-1 text-xs">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="flex items-center gap-2 font-semibold">
-                          <span className="flex size-5 items-center justify-center rounded-full bg-muted text-[10px] font-bold">
-                            {idx + 1}
-                          </span>
-                          {c.nome}
-                        </span>
-                        <div className="flex items-center gap-3 tabular-nums">
-                          <span className="text-muted-foreground">
-                            {c.leads} leads · {c.vendas} venda(s) ({c.conversao}%)
-                          </span>
-                          <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                            {formatarMoeda(c.vgv)}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                        <div className="h-full rounded-full bg-primary" style={{ width: `${pctBar}%` }} />
-                      </div>
-                    </div>
-                  );
-                })
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead className="border-b text-[11px] text-muted-foreground">
+                      <tr>
+                        <th className="py-2 pr-2 text-left">Corretor</th>
+                        <th className="px-2 py-2 text-right">Leads</th>
+                        <th className="px-2 py-2 text-right">Parados +48h</th>
+                        <th className="px-2 py-2 text-right">Visitas / Inter.</th>
+                        <th className="px-2 py-2 text-right">Pastas Subidas</th>
+                        <th className="px-2 py-2 text-right">Aprovadas</th>
+                        <th className="px-2 py-2 text-right">Vendas</th>
+                        <th className="px-2 py-2 text-right">VGV / Meta</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {ordenados.map((c, idx) => {
+                        const pctBar = Math.max(4, Math.round((c.vgv / maxVgvCorr) * 100));
+                        return (
+                          <tr key={c.id} className="hover:bg-muted/30">
+                            <td className="py-2.5 pr-2">
+                              <div className="flex items-center gap-2">
+                                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-bold">
+                                  {idx + 1}
+                                </span>
+                                <div>
+                                  <Link href={`${base}/leads?corretor=${c.id}`} className="font-semibold hover:underline">
+                                    {c.nome}
+                                  </Link>
+                                  <div className="mt-1 h-1.5 w-28 overflow-hidden rounded-full bg-muted">
+                                    <div className="h-full rounded-full bg-primary" style={{ width: `${pctBar}%` }} />
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-2 py-2.5 text-right font-semibold tabular-nums">{c.leads}</td>
+                            <td className="px-2 py-2.5 text-right tabular-nums">
+                              {c.leadsParados48h > 0 ? (
+                                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-600 dark:text-amber-400">
+                                  {c.leadsParados48h}
+                                </span>
+                              ) : (
+                                <span className="text-emerald-600 dark:text-emerald-400">0</span>
+                              )}
+                            </td>
+                            <td className="px-2 py-2.5 text-right tabular-nums text-muted-foreground">
+                              <strong className="text-foreground">{c.visitas}</strong> / {c.interacoes}
+                            </td>
+                            <td className="px-2 py-2.5 text-right tabular-nums">
+                              <span className="font-bold text-sky-600 dark:text-sky-400">{c.pastasSubidas}</span>
+                              <span className="block text-[10px] text-muted-foreground">
+                                {c.conversaoPasta}% dos leads
+                              </span>
+                            </td>
+                            <td className="px-2 py-2.5 text-right tabular-nums">
+                              <span className="font-bold text-emerald-600 dark:text-emerald-400">{c.pastasAprovadas}</span>
+                              <span className="block text-[10px] text-muted-foreground">
+                                {c.taxaAprovacaoPasta}% aprov.
+                              </span>
+                            </td>
+                            <td className="px-2 py-2.5 text-right tabular-nums">
+                              <span className="font-bold">{c.vendas}</span>
+                              <span className="block text-[10px] text-muted-foreground">{c.conversao}% conv.</span>
+                            </td>
+                            <td className="px-2 py-2.5 text-right tabular-nums">
+                              <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                                {formatarMoeda(c.vgv)}
+                              </span>
+                              {c.metaVgv > 0 && (
+                                <span className="block text-[10px] text-muted-foreground">
+                                  {c.percentualMeta}% da meta
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </CardContent>
           </Card>
         );
+      }
 
       case "credito_repasse":
         return (
