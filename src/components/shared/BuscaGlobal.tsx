@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, Compass, Loader2, Search, User, Users } from "lucide-react";
+import { Building2, Clock, Compass, Loader2, Search, User, Users } from "lucide-react";
 import type { Perfil } from "@/generated/prisma/enums";
 import { menuDoPainel, type ItemMenu } from "@/lib/paineis";
 import { obterAjudaDaRota } from "@/lib/ajuda-telas";
+import { useUltimosAcessos } from "@/components/shared/UltimosAcessos";
 import { buscarAction } from "@/app/actions/shell";
 import type { ResultadoBusca } from "@/modules/busca/busca.service";
 import { Button } from "@/components/ui/button";
@@ -54,6 +55,7 @@ export function BuscaGlobal({ perfil }: { perfil: Perfil }) {
   const router = useRouter();
 
   const atalhos = useMemo(() => achatarMenu(menuDoPainel(perfil)), [perfil]);
+  const { itens: ultimosAcessos } = useUltimosAcessos(perfil);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -172,6 +174,24 @@ export function BuscaGlobal({ perfil }: { perfil: Perfil }) {
                 </CommandGroup>
               );
             })}
+
+            {!q && ultimosAcessos.length > 0 && (
+              <CommandGroup heading="Últimos acessos">
+                {ultimosAcessos.map((u) => (
+                  <CommandItem
+                    key={`recente-${u.href}`}
+                    value={`recente-${u.href}`}
+                    onSelect={() => {
+                      setAberto(false);
+                      router.push(u.href);
+                    }}
+                  >
+                    <Clock className="size-3.5 text-primary" />
+                    <span className="text-sm font-medium">{u.titulo}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
 
             {atalhosFiltrados.length > 0 && (
               <CommandGroup heading="Ferramentas e telas do painel">

@@ -5,6 +5,9 @@ import { Logo } from "@/components/shared/Logo";
 import { TopMenu } from "@/components/shared/TopMenu";
 import { BuscaGlobal } from "@/components/shared/BuscaGlobal";
 import { AjudaContextual } from "@/components/shared/AjudaContextual";
+import { CalculadoraRapida } from "@/components/shared/CalculadoraRapida";
+import { BotaoPrivacidade } from "@/components/shared/BotaoPrivacidade";
+import { RastreadorAcesso } from "@/components/shared/UltimosAcessos";
 import { SinoNotificacoes } from "@/components/shared/SinoNotificacoes";
 import { MenuUsuario } from "@/components/shared/MenuUsuario";
 import { SeletorPainel } from "@/components/shared/SeletorPainel";
@@ -49,6 +52,8 @@ export async function AppShell({ perfil, children }: { perfil: Perfil; children:
                 <MessageSquare className="size-4" />
               </Link>
             )}
+            <CalculadoraRapida />
+            <BotaoPrivacidade />
             <AjudaContextual />
             <SinoNotificacoes
               perfil={perfil}
@@ -86,6 +91,7 @@ export async function AppShell({ perfil, children }: { perfil: Perfil; children:
           </div>
         </div>
       )}
+      <RastreadorAcesso perfil={perfil} />
       <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6">{children}</main>
     </div>
   );

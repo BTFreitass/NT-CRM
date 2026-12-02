@@ -7,6 +7,7 @@ import { diasDesde, formatarTelefone } from "@/lib/format";
 import { PAINEIS } from "@/lib/paineis";
 import { cardsEmpreendimentos, contadoresLeads, leadsEsfriando, rankingCorretores, tarefasDoPainel, ultimosLeads } from "@/modules/dashboard/dashboard.service";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { CardUltimosAcessos } from "@/components/shared/UltimosAcessos";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ItemTarefa } from "@/components/agenda/ItemTarefa";
@@ -83,6 +84,8 @@ export async function InicioPainel({ perfil }: { perfil: Perfil }) {
           </AlertDescription>
         </Alert>
       )}
+
+      <CardUltimosAcessos perfil={perfil} />
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Contadores de leads">
         {contadores.map((c) => (
@@ -214,7 +217,7 @@ export async function InicioPainel({ perfil }: { perfil: Perfil }) {
                     <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
                       <Link href={`${base}/leads/${l.id}`} className="min-w-40 flex-1 font-medium hover:underline">
                         {l.pessoa.nome}
-                        <span className="block text-xs font-normal text-muted-foreground">{formatarTelefone(l.pessoa.telefone)}</span>
+                        <span className="pii-sensivel block text-xs font-normal text-muted-foreground">{formatarTelefone(l.pessoa.telefone)}</span>
                       </Link>
                       <StatusBadge nome={l.situacao.nome} cor={l.situacao.cor} />
                       <span className="w-10 text-right text-xs text-muted-foreground">{diasDesde(l.criadoEm)}d</span>

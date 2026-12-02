@@ -66,9 +66,18 @@ export async function EspelhoVendas({ perfil, searchParams }: { perfil: Perfil; 
   }));
 
   const cards = [
-    { rotulo: "Unidades", valor: totais.unidades, cor: undefined },
-    ...SITUACOES_UNIDADE.map((s) => ({ rotulo: s.nome, valor: totais[s.id], cor: s.cor })),
+    { id: "", rotulo: "Unidades", valor: totais.unidades, cor: undefined },
+    ...SITUACOES_UNIDADE.map((s) => ({ id: s.id, rotulo: s.nome, valor: totais[s.id], cor: s.cor })),
   ];
+
+  const linkSituacao = (sitId: string) => {
+    const p = new URLSearchParams();
+    p.set("empreendimento", emp.id);
+    if (filtro.etapa) p.set("etapa", filtro.etapa);
+    if (filtro.bloco) p.set("bloco", filtro.bloco);
+    if (sitId) p.set("situacao", sitId);
+    return `?${p.toString()}`;
+  };
 
   return (
     <div className="grid gap-4">
@@ -85,19 +94,24 @@ export async function EspelhoVendas({ perfil, searchParams }: { perfil: Perfil; 
       </div>
 
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-        {cards.map((c) => (
-          <Card key={c.rotulo} className="py-3">
-            <CardContent className="px-3">
-              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                {c.cor && <span className="size-2.5 rounded-full" style={{ background: c.cor }} />}
-                {c.rotulo}
-              </p>
-              <p className="text-2xl font-semibold tabular-nums" data-testid={`total-${c.rotulo}`}>
-                {c.valor}
-              </p>
-            </CardContent>
-          </Card>
-        ))}
+        {cards.map((c) => {
+          const ativo = (filtro.situacao ?? "") === c.id;
+          return (
+            <Link key={c.rotulo} href={linkSituacao(c.id)} className="group">
+              <Card className={`py-3 transition-colors group-hover:border-primary ${ativo ? "border-primary ring-1 ring-primary/30" : ""}`}>
+                <CardContent className="px-3">
+                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    {c.cor && <span className="size-2.5 rounded-full" style={{ background: c.cor }} />}
+                    {c.rotulo}
+                  </p>
+                  <p className="text-2xl font-semibold tabular-nums" data-testid={`total-${c.rotulo}`}>
+                    {c.valor}
+                  </p>
+                </CardContent>
+              </Card>
+            </Link>
+          );
+        })}
       </div>
 
       <div>

@@ -4,6 +4,8 @@ import type { Perfil } from "@/generated/prisma/enums";
 import { exigirContexto } from "@/lib/auth";
 import { diasDesde, formatarMoeda, mascararCpf } from "@/lib/format";
 import { PAINEIS } from "@/lib/paineis";
+import { prisma } from "@/lib/prisma";
+import { calcularParcelaEstimada, calcularValorMaximoPorRenda } from "@/modules/match/match.regras";
 import { listarPreCadastros, quadroPreCadastros } from "@/modules/precadastros/precadastros.service";
 import { listarSituacoes } from "@/modules/workflow/workflow.service";
 import { opcoesEmpreendimentos } from "@/modules/empreendimentos/empreendimentos.service";
@@ -105,8 +107,26 @@ async function Tabela({ ctx, base, filtro }: { ctx: Awaited<ReturnType<typeof ex
   );
 }
 
+const MESES_CURTOS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+
 async function Quadro({ ctx, base, perfil, filtro }: { ctx: Awaited<ReturnType<typeof exigirContexto>>; base: string; perfil: Perfil; filtro: Record<string, string | undefined> }) {
   const colunas = await quadroPreCadastros(ctx, filtro);
+  const ids = colunas.flatMap((c) => c.itens.map((p) => p.id));
+  const docs =
+    ids.length > 0
+      ? await prisma.documento.findMany({
+          where: { empresaId: ctx.empresaId, entidade: "PreCadastro", entidadeId: { in: ids } },
+          select: { entidadeId: true, status: true },
+        })
+      : [];
+  const docMap = new Map<string, { total: number; aprovados: number }>();
+  for (const d of docs) {
+    const cur = docMap.get(d.entidadeId) ?? { total: 0, aprovados: 0 };
+    cur.total += 1;
+    if (d.status === "OK") cur.aprovados += 1;
+    docMap.set(d.entidadeId, cur);
+  }
+
   return (
     <QuadroKanban
       perfil={perfil}
@@ -119,14 +139,32 @@ async function Quadro({ ctx, base, perfil, filtro }: { ctx: Awaited<ReturnType<t
         cor: c.situacao.cor,
         cancela: c.situacao.cancela,
         total: c.total,
-        itens: c.itens.map((p) => ({
-          id: p.id,
-          titulo: p.pessoa.nome,
-          linhas: [p.empreendimento.nome, p.correspondente?.razaoSocial ?? "sem correspondente"],
-          indicador: formatarMoeda(p.rendaComprovada),
-          responsavel: p.corretor.nome,
-          dias: diasDesde(p.criadoEm),
-        })),
+        itens: c.itens.map((p) => {
+          const valorImovel =
+            Number(p.valorFinanciamento ?? 0) ||
+            Number(p.valorAvaliacao ?? 0) ||
+            calcularValorMaximoPorRenda(Number(p.rendaComprovada ?? 0)) ||
+            null;
+          const parcelaEstimada = valorImovel ? calcularParcelaEstimada(valorImovel) : null;
+          const dc = docMap.get(p.id);
+          const mesChave = `${p.criadoEm.getFullYear()}-${String(p.criadoEm.getMonth() + 1).padStart(2, "0")}`;
+          const mesRotulo = `${MESES_CURTOS[p.criadoEm.getMonth()]}/${p.criadoEm.getFullYear()}`;
+          return {
+            id: p.id,
+            titulo: p.pessoa.nome,
+            linhas: [
+              p.empreendimento.nome,
+              `CCA: ${p.correspondente?.razaoSocial ?? "não definido"} · Renda ${formatarMoeda(p.rendaComprovada)}`,
+            ],
+            indicador: dc ? `Docs: ${dc.aprovados}/${dc.total} aprov.` : "0 docs",
+            responsavel: p.corretor.nome,
+            dias: diasDesde(p.criadoEm),
+            valorImovel,
+            parcelaEstimada,
+            mesChave,
+            mesRotulo,
+          };
+        }),
       }))}
     />
   );

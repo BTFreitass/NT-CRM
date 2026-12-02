@@ -136,3 +136,20 @@
   .no-print { display: none !important; }
   body { background: white; }
 }
+
+/* Modo Privacidade (LGPD): desfoca telefones, e-mails, CPFs e links de contato em reuniões */
+.modo-privacidade .pii-sensivel,
+.modo-privacidade a[href^="tel:"],
+.modo-privacidade a[href^="mailto:"],
+.modo-privacidade a[href*="wa.me"] {
+  filter: blur(5px);
+  transition: filter 150ms ease;
+  user-select: none;
+}
+
+.modo-privacidade .pii-sensivel:hover,
+.modo-privacidade a[href^="tel:"]:hover,
+.modo-privacidade a[href^="mailto:"]:hover,
+.modo-privacidade a[href*="wa.me"]:hover {
+  filter: none;
+}

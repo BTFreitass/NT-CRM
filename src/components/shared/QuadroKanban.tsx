@@ -278,8 +278,43 @@ export function QuadroKanban({
     executar(id, de, para, () => moverAction(perfil, entidade, id, para), `Movido para ${destino?.nome}.`);
   }
 
+  const resumoGeral = useMemo(() => {
+    let qtd = 0;
+    let valor = 0;
+    let vencidos = 0;
+    for (const c of colunas) {
+      const lista = mesFiltro === "TODOS" ? c.itens : c.itens.filter((it) => it.mesChave === mesFiltro);
+      qtd += mesFiltro === "TODOS" ? c.total : lista.length;
+      for (const it of lista) {
+        valor += it.valorImovel ?? 0;
+        if (it.vencido) vencidos += 1;
+      }
+    }
+    return { qtd, valor, vencidos };
+  }, [colunas, mesFiltro]);
+
   return (
     <>
+      {/* Faixa de resumo do quadro (Total, Valor financeiro, Vencidos SLA) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3.5 py-2 text-xs">
+        <div className="flex flex-wrap items-center gap-4 tabular-nums">
+          <span>
+            Total no quadro: <strong className="text-foreground">{resumoGeral.qtd}</strong>
+          </span>
+          {resumoGeral.valor > 0 && (
+            <span className="text-emerald-600 dark:text-emerald-400">
+              Volume total: <strong>{formatarMoeda(resumoGeral.valor)}</strong>
+            </span>
+          )}
+          {resumoGeral.vencidos > 0 && (
+            <span className="inline-flex items-center gap-1 font-semibold text-destructive">
+              <AlarmClock className="size-3.5" /> {resumoGeral.vencidos} vencido(s)
+            </span>
+          )}
+        </div>
+        <span className="text-[11px] text-muted-foreground">Segure e arraste qualquer card para mover de etapa</span>
+      </div>
+
       {mesesDisponiveis.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
