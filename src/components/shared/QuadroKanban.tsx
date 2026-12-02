@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   DndContext,
@@ -77,6 +77,7 @@ function Cartao({
   return (
     <div
       ref={setNodeRef}
+      data-kanban-card="true"
       className={cn(
         "rounded-md border bg-card p-2.5 text-sm shadow-xs transition-shadow hover:border-primary/40",
         isDragging && !arrastando && "opacity-35",
@@ -212,6 +213,52 @@ export function QuadroKanban({
   const [cancela, setCancela] = useState<{ id: string; de: string; para: string } | null>(null);
   const [motivo, setMotivo] = useState("");
   const [, startTransition] = useTransition();
+  const boardRef = useRef<HTMLDivElement | null>(null);
+  const [deslizandoQuadro, setDeslizandoQuadro] = useState(false);
+  const panStateRef = useRef<{ ativo: boolean; startX: number; startScrollLeft: number }>({
+    ativo: false,
+    startX: 0,
+    startScrollLeft: 0,
+  });
+
+  useEffect(() => {
+    function onMouseMove(e: MouseEvent) {
+      if (!panStateRef.current.ativo || !boardRef.current) return;
+      e.preventDefault();
+      const dx = e.clientX - panStateRef.current.startX;
+      boardRef.current.scrollLeft = panStateRef.current.startScrollLeft - dx;
+    }
+    function onMouseUp() {
+      if (!panStateRef.current.ativo) return;
+      panStateRef.current.ativo = false;
+      setDeslizandoQuadro(false);
+    }
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+    window.addEventListener("blur", onMouseUp);
+    return () => {
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+      window.removeEventListener("blur", onMouseUp);
+    };
+  }, []);
+
+  function iniciarDeslizeQuadro(e: React.MouseEvent<HTMLDivElement>) {
+    if (e.button !== 0 || !boardRef.current) return;
+    const alvo = e.target as HTMLElement | null;
+    if (!alvo) return;
+    // Se clicou em um card ou elemento interativo, deixa o dnd-kit / clique normal atuar
+    if (alvo.closest('[data-kanban-card="true"], a, button, input, select, textarea, [role="menuitem"]')) {
+      return;
+    }
+    e.preventDefault();
+    panStateRef.current = {
+      ativo: true,
+      startX: e.clientX,
+      startScrollLeft: boardRef.current.scrollLeft,
+    };
+    setDeslizandoQuadro(true);
+  }
   const sensores = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
@@ -312,7 +359,9 @@ export function QuadroKanban({
             </span>
           )}
         </div>
-        <span className="text-[11px] text-muted-foreground">Segure e arraste qualquer card para mover de etapa</span>
+        <span className="text-[11px] text-muted-foreground">
+          Arraste cards para mudar de etapa · Segure e arraste o fundo do quadro para deslizar
+        </span>
       </div>
 
       {mesesDisponiveis.length > 0 && (
@@ -376,7 +425,14 @@ export function QuadroKanban({
           if (destinoColuna) mover(String(e.active.id), destinoColuna);
         }}
       >
-        <div className="flex gap-3 overflow-x-auto pb-2">
+        <div
+          ref={boardRef}
+          onMouseDown={iniciarDeslizeQuadro}
+          className={cn(
+            "flex gap-3 overflow-x-auto pb-2 select-none",
+            deslizandoQuadro ? "cursor-grabbing" : "cursor-grab",
+          )}
+        >
           {colunas.map((c) => {
             const itensFiltrados =
               mesFiltro === "TODOS" ? c.itens : c.itens.filter((it) => it.mesChave === mesFiltro);

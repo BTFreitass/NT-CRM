@@ -73,6 +73,7 @@ Presentes em todas as telas autenticadas do sistema (`AppShell`):
 - **Lista de Leads (`/leads`):** Filtros por situação, empreendimento, origem, corretor e busca rápida.
 - **Kanban de Leads (`/leads/kanban`):**
   - Movimentação intuitiva **segurando e arrastando** cards entre colunas (drag-and-drop).
+  - **Deslize horizontal do quadro (Grab-to-Scroll):** segure e arraste qualquer espaço livre do quadro ou cabeçalho das colunas para deslizar horizontalmente sem precisar usar a barra de rolagem inferior (disponível em todos os 5 quadros Kanban do sistema).
   - Barra superior de resumo: **Total no quadro**, **Volume total (R$)** e **Vencidos (SLA)**.
   - Total financeiro (R$) e contagem em cada coluna.
   - Filtro mensal por data de criação para não perder leads antigos de vista.
@@ -207,4 +208,5 @@ Todas as páginas públicas são isoladas por `slug` da empresa:
 | 30/11/2026 | Fases 1 a 5 | Base completa do NT CRM (6 painéis, Workflow, Espelho, Pré-cadastro, Reserva, Repasse, Comissões, PDV, Roleta, Webhooks, 2FA, Portal do Cliente, IA e Relatórios). |
 | 01/12/2026 | `8826c80` / `328fe8d` | Perfil Coordenador (29 rotas), Equipe do Correspondente, Grupos de Permissão, Central de Mensagens, Busca `Ctrl+K` + Ajuda `?`, Dashboards personalizáveis com Raio-X dos Corretores, Avaliador PDF, Assinatura Eletrônica Nativa, Upload Público de Documentos, Quadro de Chaves, Financeiro Interno, Índices, Seguros e Academia. |
 | 01/12/2026 | `a927b04` | Kanban unificado Gestor ↔ Correspondente (progresso de documentos, valores e barra de resumo), Espelho de Vendas com legenda clicável, Calculadora Financeira Rápida na barra superior, Modo Privacidade LGPD e Últimos Acessos automáticos. |
-| 02/12/2026 | Atual | Criação do Manual Oficial do Sistema (`MANUAL_DO_SISTEMA.md`) com atualização contínua a cada nova entrega. |
+| 02/12/2026 | `8ee6358` | Criação do Manual Oficial do Sistema (`MANUAL_DO_SISTEMA.md`) com atualização contínua a cada nova entrega. |
+| 02/12/2026 | Atual | Adicionado deslize horizontal segurando e arrastando o fundo/cabeçalho dos quadros Kanban (Grab-to-Scroll) em todos os painéis. |
