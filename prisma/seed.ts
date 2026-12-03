@@ -113,7 +113,105 @@ async function garantirPadroes(empresaId: string) {
  * demonstração; havendo qualquer usuário real, não apaga nada.
  */
 const RECRIACAO_DEMO = "recriacao-demo-2026-11-30-superadmin-separado";
+const LIMPEZA_PRODUCAO = "limpeza-dados-demo-2026-12-03";
 const DOMINIOS_DEMO = ["@ntcrm.com.br", "@exemplo.com.br"];
+const EMAILS_PRESERVADOS = new Set(["gestor@ntcrm.com.br", "superadmin@ntcrm.com.br"]);
+
+async function limparDadosDemoUnicaVez() {
+  const jaLimpou = await prisma.historico.findFirst({
+    where: { entidade: "Sistema", entidadeId: LIMPEZA_PRODUCAO },
+  });
+  if (jaLimpou) return false;
+
+  console.log("Executando limpeza única de dados de demonstração para início com dados reais…");
+
+  // Desvincula referências opcionais nos registros preservados
+  await prisma.usuario.updateMany({
+    data: { imobiliariaId: null, correspondenteId: null, pessoaId: null },
+  });
+  await prisma.modeloContrato.updateMany({
+    data: { empreendimentoId: null },
+  });
+
+  // Limpa todas as tabelas operacionais e de demonstração preservando Empresa, Usuários admin, WorkflowSituacao e ModeloContrato
+  await prisma.$executeRawUnsafe(`
+    TRUNCATE TABLE
+      "Imobiliaria",
+      "Correspondente",
+      "Empreendimento",
+      "Pessoa",
+      "Lead",
+      "Interacao",
+      "Tarefa",
+      "Historico",
+      "Notificacao",
+      "Documento",
+      "Mensagem",
+      "TabelaPreco",
+      "PreCadastro",
+      "Reserva",
+      "Contrato",
+      "Repasse",
+      "ComissaoRegra",
+      "Comissao",
+      "PagamentoLote",
+      "Cessao",
+      "FilaDistribuicao",
+      "Plantao",
+      "WebhookEntrada",
+      "WebhookLog",
+      "IntegracaoLog",
+      "Boleto",
+      "EtapaObra",
+      "ChamadoAssistencia",
+      "PesquisaSatisfacao",
+      "AnaliseIA",
+      "MaterialEmpreendimento",
+      "Comunicado",
+      "ImovelAvulso",
+      "MetaComercial",
+      "GrupoPermissao",
+      "ChaveMovimentacao",
+      "LancamentoFinanceiro",
+      "AssinaturaDocumento",
+      "IndiceReajuste",
+      "SeguroImobiliario",
+      "TreinamentoVideo",
+      "EnvioDocumentoToken",
+      "ContratoLocacao",
+      "TokenSenha"
+    CASCADE
+  `);
+
+  // Remove usuários fictícios de demonstração, preservando gestor@ntcrm.com.br, superadmin@ntcrm.com.br e contas reais
+  const todosUsuarios = await prisma.usuario.findMany({ select: { id: true, email: true } });
+  const idsDemo = todosUsuarios
+    .filter((u) => {
+      const email = u.email.toLowerCase();
+      if (EMAILS_PRESERVADOS.has(email)) return false;
+      return DOMINIOS_DEMO.some((d) => email.endsWith(d));
+    })
+    .map((u) => u.id);
+
+  if (idsDemo.length > 0) {
+    await prisma.usuarioPerfil.deleteMany({ where: { usuarioId: { in: idsDemo } } });
+    await prisma.usuario.deleteMany({ where: { id: { in: idsDemo } } });
+  }
+
+  // Marca as duas flags para nunca mais recriar nem limpar dados futuros
+  const empresaPrincipal = await prisma.empresa.findFirst({ orderBy: { criadoEm: "asc" }, select: { id: true } });
+  if (empresaPrincipal) {
+    await prisma.historico.createMany({
+      data: [
+        { empresaId: empresaPrincipal.id, entidade: "Sistema", entidadeId: RECRIACAO_DEMO, campo: "seed", depois: "ignorado-pos-limpeza" },
+        { empresaId: empresaPrincipal.id, entidade: "Sistema", entidadeId: LIMPEZA_PRODUCAO, campo: "limpeza", depois: "base-zerada-para-uso-real" },
+      ],
+    });
+  }
+
+  console.log("Limpeza concluída: base zerada para uso real (usuários demo removidos: %d).", idsDemo.length);
+  return true;
+}
 
 async function recriacaoDemoPendente() {
   const feita = await prisma.historico.findFirst({ where: { entidade: "Sistema", entidadeId: RECRIACAO_DEMO } });
@@ -130,6 +228,8 @@ async function recriacaoDemoPendente() {
 async function main() {
   const existentes = await prisma.empresa.count();
   if (existentes > 0) {
+    await limparDadosDemoUnicaVez();
+
     if (await recriacaoDemoPendente()) {
       console.log("Recriando os dados de demonstração (única vez).");
       await limpar();
@@ -157,25 +257,9 @@ async function main() {
         } else if (!superExiste.superAdmin) {
           await prisma.usuario.update({ where: { id: superExiste.id }, data: { superAdmin: true } });
         }
-
-        const coordExiste = await prisma.usuario.findUnique({ where: { email: "coordenador@ntcrm.com.br" } });
-        if (!coordExiste) {
-          const hash = await bcrypt.hash(SENHA, 10);
-          await prisma.usuario.create({
-            data: {
-              empresaId: empresasExistentes[0].id,
-              nome: "Rafael Coordenador",
-              email: "coordenador@ntcrm.com.br",
-              senhaHash: hash,
-              telefone: "79999990002",
-              perfis: { create: { perfil: "COORDENADOR" } },
-            },
-          });
-          console.log("Conta coordenador@ntcrm.com.br criada (senha: %s).", SENHA);
-        }
       }
 
-      console.log("Banco já tem dados: conferi padrões e conta Super-Admin.");
+      console.log("Banco pronto: conferi padrões de workflow e conta Super-Admin.");
       return;
     } else {
       if (process.env.VERCEL_ENV === "production") throw new Error("--recriar não é permitido em produção.");
