@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import type { Perfil } from "@/generated/prisma/enums";
 import { exigirContexto } from "@/lib/auth";
 import { dadosDoUsuario } from "@/modules/auth/auth.service";
@@ -12,7 +12,7 @@ import { Configurar2FA } from "@/components/usuarios/Configurar2FA";
 export async function MeusDados({ perfil }: { perfil: Perfil }) {
   const ctx = await exigirContexto(perfil);
   const u = await dadosDoUsuario(ctx.usuarioId);
-  if (!u) notFound();
+  if (!u) redirect("/login");
   const linhas: [string, string][] = [
     ["Nome", u.nome],
     ["E-mail", u.email],
