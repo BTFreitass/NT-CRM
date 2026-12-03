@@ -115,59 +115,83 @@ async function garantirPadroes(empresaId: string) {
 const RECRIACAO_DEMO = "recriacao-demo-2026-11-30-superadmin-separado";
 const LIMPEZA_PRODUCAO = "limpeza-dados-demo-2026-12-03";
 const EQUIPE_INICIAL = "equipe-inicial-2026-12-03";
+const EQUIPE_VIRTUS = "equipe-virtus-2026-12-03";
 const DOMINIOS_DEMO = ["@ntcrm.com.br", "@exemplo.com.br"];
 const EMAILS_PRESERVADOS = new Set(["gestor@ntcrm.com.br", "superadmin@ntcrm.com.br"]);
 
-const EQUIPE_REAL: Array<{ nome: string; email: string; perfil: "CORRETOR" | "GESTOR" }> = [
-  { nome: "Mathias", email: "mathias@ntimoveis.com.br", perfil: "CORRETOR" },
-  { nome: "Alessandra", email: "alessandra@ntimoveis.com.br", perfil: "CORRETOR" },
-  { nome: "Gustavo", email: "gustavo@ntimoveis.com.br", perfil: "CORRETOR" },
-  { nome: "Dayane", email: "dayane@ntimoveis.com.br", perfil: "CORRETOR" },
-  { nome: "Juares", email: "juares@ntimoveis.com.br", perfil: "CORRETOR" },
-  { nome: "João", email: "joao@ntimoveis.com.br", perfil: "CORRETOR" },
-  { nome: "Rafaela", email: "rafaela@ntimoveis.com.br", perfil: "CORRETOR" },
-  { nome: "Altenir", email: "altenir@ntimoveis.com.br", perfil: "CORRETOR" },
-  { nome: "Nayra", email: "nayra@ntimoveis.com.br", perfil: "CORRETOR" },
-  { nome: "Adeil", email: "adeil@ntimoveis.com.br", perfil: "CORRETOR" },
-  { nome: "Jorge", email: "jorge@ntimoveis.com.br", perfil: "CORRETOR" },
-  { nome: "Andrea", email: "andrea@ntimoveis.com.br", perfil: "GESTOR" },
-  { nome: "Wesley", email: "wesley@ntimoveis.com.br", perfil: "GESTOR" },
+const EQUIPE_REAL: Array<{ nome: string; slug: string; perfil: "CORRETOR" | "GESTOR"; superAdmin?: boolean }> = [
+  { nome: "Bruno", slug: "bruno", perfil: "GESTOR", superAdmin: true },
+  { nome: "Mathias", slug: "mathias", perfil: "CORRETOR" },
+  { nome: "Alessandra", slug: "alessandra", perfil: "CORRETOR" },
+  { nome: "Gustavo", slug: "gustavo", perfil: "CORRETOR" },
+  { nome: "Dayane", slug: "dayane", perfil: "CORRETOR" },
+  { nome: "Juares", slug: "juares", perfil: "CORRETOR" },
+  { nome: "João", slug: "joao", perfil: "CORRETOR" },
+  { nome: "Rafaela", slug: "rafaela", perfil: "CORRETOR" },
+  { nome: "Altenir", slug: "altenir", perfil: "CORRETOR" },
+  { nome: "Nayra", slug: "nayra", perfil: "CORRETOR" },
+  { nome: "Adeil", slug: "adeil", perfil: "CORRETOR" },
+  { nome: "Jorge", slug: "jorge", perfil: "CORRETOR" },
+  { nome: "Andrea", slug: "andrea", perfil: "GESTOR" },
+  { nome: "Wesley", slug: "wesley", perfil: "GESTOR" },
 ];
 
 async function criarEquipeInicialUnicaVez(empresaId: string) {
-  const jaCriou = await prisma.historico.findFirst({
-    where: { entidade: "Sistema", entidadeId: EQUIPE_INICIAL },
+  const jaFezVirtus = await prisma.historico.findFirst({
+    where: { entidade: "Sistema", entidadeId: EQUIPE_VIRTUS },
   });
-  if (jaCriou) return;
+  if (jaFezVirtus) return;
 
   const hash = await bcrypt.hash(SENHA, 10);
   let criados = 0;
+  let atualizados = 0;
 
   for (const m of EQUIPE_REAL) {
-    const existe = await prisma.usuario.findUnique({ where: { email: m.email } });
-    if (existe) continue;
+    const emailNovo = `${m.slug}@virtus.com.br`;
+    const emailAntigo = `${m.slug}@ntimoveis.com.br`;
+
+    const jaNovo = await prisma.usuario.findUnique({ where: { email: emailNovo } });
+    if (jaNovo) {
+      if (m.superAdmin && !jaNovo.superAdmin) {
+        await prisma.usuario.update({ where: { id: jaNovo.id }, data: { superAdmin: true } });
+        atualizados += 1;
+      }
+      continue;
+    }
+
+    const jaAntigo = await prisma.usuario.findUnique({ where: { email: emailAntigo } });
+    if (jaAntigo) {
+      await prisma.usuario.update({
+        where: { id: jaAntigo.id },
+        data: {
+          email: emailNovo,
+          ...(m.superAdmin ? { superAdmin: true } : {}),
+        },
+      });
+      atualizados += 1;
+      continue;
+    }
+
     await prisma.usuario.create({
       data: {
         empresaId,
         nome: m.nome,
-        email: m.email,
+        email: emailNovo,
         senhaHash: hash,
+        superAdmin: Boolean(m.superAdmin),
         perfis: { create: { perfil: m.perfil } },
       },
     });
     criados += 1;
   }
 
-  await prisma.historico.create({
-    data: {
-      empresaId,
-      entidade: "Sistema",
-      entidadeId: EQUIPE_INICIAL,
-      campo: "equipe",
-      depois: `${criados} logins criados`,
-    },
+  await prisma.historico.createMany({
+    data: [
+      { empresaId, entidade: "Sistema", entidadeId: EQUIPE_INICIAL, campo: "equipe", depois: "migrado-para-virtus" },
+      { empresaId, entidade: "Sistema", entidadeId: EQUIPE_VIRTUS, campo: "equipe", depois: `${criados} criados, ${atualizados} atualizados` },
+    ],
   });
-  console.log("Equipe inicial criada (%d novos logins).", criados);
+  console.log("Equipe Virtus configurada (%d criados, %d atualizados).", criados, atualizados);
 }
 
 async function limparDadosDemoUnicaVez() {
