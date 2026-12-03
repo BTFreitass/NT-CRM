@@ -114,8 +114,61 @@ async function garantirPadroes(empresaId: string) {
  */
 const RECRIACAO_DEMO = "recriacao-demo-2026-11-30-superadmin-separado";
 const LIMPEZA_PRODUCAO = "limpeza-dados-demo-2026-12-03";
+const EQUIPE_INICIAL = "equipe-inicial-2026-12-03";
 const DOMINIOS_DEMO = ["@ntcrm.com.br", "@exemplo.com.br"];
 const EMAILS_PRESERVADOS = new Set(["gestor@ntcrm.com.br", "superadmin@ntcrm.com.br"]);
+
+const EQUIPE_REAL: Array<{ nome: string; email: string; perfil: "CORRETOR" | "GESTOR" }> = [
+  { nome: "Mathias", email: "mathias@ntimoveis.com.br", perfil: "CORRETOR" },
+  { nome: "Alessandra", email: "alessandra@ntimoveis.com.br", perfil: "CORRETOR" },
+  { nome: "Gustavo", email: "gustavo@ntimoveis.com.br", perfil: "CORRETOR" },
+  { nome: "Dayane", email: "dayane@ntimoveis.com.br", perfil: "CORRETOR" },
+  { nome: "Juares", email: "juares@ntimoveis.com.br", perfil: "CORRETOR" },
+  { nome: "João", email: "joao@ntimoveis.com.br", perfil: "CORRETOR" },
+  { nome: "Rafaela", email: "rafaela@ntimoveis.com.br", perfil: "CORRETOR" },
+  { nome: "Altenir", email: "altenir@ntimoveis.com.br", perfil: "CORRETOR" },
+  { nome: "Nayra", email: "nayra@ntimoveis.com.br", perfil: "CORRETOR" },
+  { nome: "Adeil", email: "adeil@ntimoveis.com.br", perfil: "CORRETOR" },
+  { nome: "Jorge", email: "jorge@ntimoveis.com.br", perfil: "CORRETOR" },
+  { nome: "Andrea", email: "andrea@ntimoveis.com.br", perfil: "GESTOR" },
+  { nome: "Wesley", email: "wesley@ntimoveis.com.br", perfil: "GESTOR" },
+];
+
+async function criarEquipeInicialUnicaVez(empresaId: string) {
+  const jaCriou = await prisma.historico.findFirst({
+    where: { entidade: "Sistema", entidadeId: EQUIPE_INICIAL },
+  });
+  if (jaCriou) return;
+
+  const hash = await bcrypt.hash(SENHA, 10);
+  let criados = 0;
+
+  for (const m of EQUIPE_REAL) {
+    const existe = await prisma.usuario.findUnique({ where: { email: m.email } });
+    if (existe) continue;
+    await prisma.usuario.create({
+      data: {
+        empresaId,
+        nome: m.nome,
+        email: m.email,
+        senhaHash: hash,
+        perfis: { create: { perfil: m.perfil } },
+      },
+    });
+    criados += 1;
+  }
+
+  await prisma.historico.create({
+    data: {
+      empresaId,
+      entidade: "Sistema",
+      entidadeId: EQUIPE_INICIAL,
+      campo: "equipe",
+      depois: `${criados} logins criados`,
+    },
+  });
+  console.log("Equipe inicial criada (%d novos logins).", criados);
+}
 
 async function limparDadosDemoUnicaVez() {
   const jaLimpou = await prisma.historico.findFirst({
@@ -257,6 +310,8 @@ async function main() {
         } else if (!superExiste.superAdmin) {
           await prisma.usuario.update({ where: { id: superExiste.id }, data: { superAdmin: true } });
         }
+
+        await criarEquipeInicialUnicaVez(empresasExistentes[0].id);
       }
 
       console.log("Banco pronto: conferi padrões de workflow e conta Super-Admin.");
