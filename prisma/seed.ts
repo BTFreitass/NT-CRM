@@ -116,6 +116,7 @@ const RECRIACAO_DEMO = "recriacao-demo-2026-11-30-superadmin-separado";
 const LIMPEZA_PRODUCAO = "limpeza-dados-demo-2026-12-03";
 const EQUIPE_INICIAL = "equipe-inicial-2026-12-03";
 const EQUIPE_VIRTUS = "equipe-virtus-2026-12-03";
+const CORRESPONDENTES_VIRTUS = "correspondentes-virtus-2026-12-03";
 const DOMINIOS_DEMO = ["@ntcrm.com.br", "@exemplo.com.br"];
 const EMAILS_PRESERVADOS = new Set(["gestor@ntcrm.com.br", "superadmin@ntcrm.com.br"]);
 
@@ -192,6 +193,65 @@ async function criarEquipeInicialUnicaVez(empresaId: string) {
     ],
   });
   console.log("Equipe Virtus configurada (%d criados, %d atualizados).", criados, atualizados);
+}
+
+async function criarCorrespondentesVirtusUnicaVez(empresaId: string) {
+  const jaFez = await prisma.historico.findFirst({
+    where: { entidade: "Sistema", entidadeId: CORRESPONDENTES_VIRTUS },
+  });
+  if (jaFez) return;
+
+  let corr = await prisma.correspondente.findFirst({
+    where: { empresaId, ativo: true },
+    orderBy: { criadoEm: "asc" },
+    select: { id: true },
+  });
+  if (!corr) {
+    corr = await prisma.correspondente.create({
+      data: {
+        empresaId,
+        razaoSocial: "Virtus Crédito Imobiliário (CCA)",
+        cnpj: "00000000000199",
+        bancos: ["Caixa", "Banco do Brasil", "Bradesco", "Itaú", "Santander"],
+        ativo: true,
+      },
+      select: { id: true },
+    });
+  }
+
+  const hash = await bcrypt.hash(SENHA, 10);
+  const lista = [
+    { nome: "Luiz", email: "luiz@virtus.com.br" },
+    { nome: "Diego", email: "diego@virtus.com.br" },
+  ];
+  let criados = 0;
+
+  for (const c of lista) {
+    const existe = await prisma.usuario.findUnique({ where: { email: c.email } });
+    if (existe) continue;
+    await prisma.usuario.create({
+      data: {
+        empresaId,
+        correspondenteId: corr.id,
+        nome: c.nome,
+        email: c.email,
+        senhaHash: hash,
+        perfis: { create: { perfil: "CORRESPONDENTE" } },
+      },
+    });
+    criados += 1;
+  }
+
+  await prisma.historico.create({
+    data: {
+      empresaId,
+      entidade: "Sistema",
+      entidadeId: CORRESPONDENTES_VIRTUS,
+      campo: "equipe",
+      depois: `${criados} correspondentes criados`,
+    },
+  });
+  console.log("Correspondentes Virtus criados (%d novos logins).", criados);
 }
 
 async function limparDadosDemoUnicaVez() {
@@ -336,6 +396,7 @@ async function main() {
         }
 
         await criarEquipeInicialUnicaVez(empresasExistentes[0].id);
+        await criarCorrespondentesVirtusUnicaVez(empresasExistentes[0].id);
       }
 
       console.log("Banco pronto: conferi padrões de workflow e conta Super-Admin.");
