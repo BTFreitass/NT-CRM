@@ -199,14 +199,6 @@ export default async function Home() {
                   Ver Vitrine ao vivo
                 </Link>
               </Button>
-              <Button
-                asChild
-                size="lg"
-                variant="ghost"
-                className="h-11 px-5 text-zinc-300 hover:bg-white/10 hover:text-white"
-              >
-                <Link href="/login">Entrar no sistema</Link>
-              </Button>
             </div>
             <p className="mt-3 text-xs text-zinc-500">Sem cartão de crédito · Ative sua empresa em menos de 1 minuto</p>
 
