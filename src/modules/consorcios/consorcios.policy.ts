@@ -4,7 +4,7 @@ import { ErroNegocio } from "@/lib/result";
 import { STATUS_CONSORCIO } from "./calculadora-consorcio";
 
 /** Painéis que têm a tela de Consórcios. Cliente e PDV ficam de fora. */
-export const PERFIS_CONSORCIO: readonly Perfil[] = ["GESTOR", "COORDENADOR", "IMOBILIARIA", "CORRESPONDENTE", "CORRETOR"];
+export const PERFIS_CONSORCIO: readonly Perfil[] = ["GESTOR", "COORDENADOR", "IMOBILIARIA", "CORRESPONDENTE", "CORRETOR", "CONSORCIO"];
 
 export function exigirPerfilConsorcio(perfil: Perfil) {
   if (!PERFIS_CONSORCIO.includes(perfil)) throw new ErroNegocio("Seu perfil não tem acesso a consórcios.");
@@ -19,6 +19,7 @@ export function escopoConsorcio(ctx: Contexto): Prisma.ConsorcioCotaWhereInput {
   switch (ctx.perfil) {
     case "GESTOR":
     case "CORRESPONDENTE":
+    case "CONSORCIO":
       return base;
     case "COORDENADOR":
       return ctx.imobiliariaId ? { ...base, corretor: { imobiliariaId: ctx.imobiliariaId } } : base;
