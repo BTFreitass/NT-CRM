@@ -1,14 +1,13 @@
 import type { Perfil } from "@/generated/prisma/enums";
 import { exigirContexto } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { escopoConsorcio, exigirPerfilConsorcio } from "@/modules/consorcios/consorcios.policy";
 import { PainelConsorcios } from "./PainelConsorcios";
 
 export async function PaginaConsorcios({ perfil }: { perfil: Perfil }) {
   const ctx = await exigirContexto(perfil);
-  const where =
-    perfil === "CORRETOR"
-      ? { empresaId: ctx.empresaId, corretorId: ctx.usuarioId }
-      : { empresaId: ctx.empresaId };
+  exigirPerfilConsorcio(ctx.perfil);
+  const where = escopoConsorcio(ctx);
 
   const cotas = await prisma.consorcioCota.findMany({
     where,

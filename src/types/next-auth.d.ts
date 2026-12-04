@@ -21,6 +21,8 @@ declare module "next-auth" {
       imobiliariaId: string | null;
       correspondenteId: string | null;
       superAdmin?: boolean;
+      /** Preenchido por auth() a partir do banco (não vai no JWT). */
+      deveTrocarSenha?: boolean;
     };
   }
 }

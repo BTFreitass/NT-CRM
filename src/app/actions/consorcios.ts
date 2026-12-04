@@ -6,6 +6,11 @@ import { exigirContexto } from "@/lib/auth";
 import { PAINEIS } from "@/lib/paineis";
 import { prisma } from "@/lib/prisma";
 import { executar, type Resultado } from "@/lib/result";
+import { registrarHistorico } from "@/modules/historico/historico.service";
+import { STATUS_CONSORCIO } from "@/modules/consorcios/calculadora-consorcio";
+import { escopoConsorcio, exigirPerfilConsorcio, validarStatusConsorcio } from "@/modules/consorcios/consorcios.policy";
+
+const STATUS_VALIDOS = new Set<string>(STATUS_CONSORCIO.map((s) => s.codigo));
 
 const num = (v: string | number) => {
   if (typeof v === "number") return v;
@@ -40,6 +45,7 @@ export async function criarCotaConsorcioAction(
 ): Promise<Resultado<string>> {
   return executar(async () => {
     const ctx = await exigirContexto(perfil);
+    exigirPerfilConsorcio(ctx.perfil);
     const clienteNome = dados.clienteNome.trim();
     const valorCarta = num(dados.valorCarta);
     if (clienteNome.length < 2) throw new Error("Informe o nome do cliente.");
@@ -70,7 +76,7 @@ export async function criarCotaConsorcioAction(
         lanceLivreProprio: Math.max(0, num(dados.lanceLivreProprio)),
         valorParcela: Math.max(0, num(dados.valorParcela)),
         dataAssembleia: dataAss && !Number.isNaN(dataAss.getTime()) ? dataAss : null,
-        status: dados.status || "SIMULACAO",
+        status: dados.status && STATUS_VALIDOS.has(dados.status) ? dados.status : "SIMULACAO",
         observacoes: dados.observacoes?.trim() || null,
       },
     });
@@ -87,13 +93,14 @@ export async function atualizarStatusConsorcioAction(
 ): Promise<Resultado<undefined>> {
   return executar(async () => {
     const ctx = await exigirContexto(perfil);
-    const where =
-      ctx.perfil === "CORRETOR"
-        ? { id, empresaId: ctx.empresaId, corretorId: ctx.usuarioId }
-        : { id, empresaId: ctx.empresaId };
-    const cota = await prisma.consorcioCota.findFirst({ where });
+    exigirPerfilConsorcio(ctx.perfil);
+    validarStatusConsorcio(status);
+    const cota = await prisma.consorcioCota.findFirst({ where: { AND: [escopoConsorcio(ctx), { id }] } });
     if (!cota) throw new Error("Cota de consórcio não encontrada.");
-    await prisma.consorcioCota.update({ where: { id: cota.id }, data: { status } });
+    await prisma.$transaction(async (tx) => {
+      await tx.consorcioCota.update({ where: { id: cota.id }, data: { status } });
+      await registrarHistorico(tx, ctx, "ConsorcioCota", cota.id, "status", cota.status, status);
+    });
     revalidatePath(PAINEIS[perfil].rota, "layout");
     return undefined;
   });
@@ -107,19 +114,20 @@ export async function registrarLanceConsorcioAction(
 ): Promise<Resultado<undefined>> {
   return executar(async () => {
     const ctx = await exigirContexto(perfil);
-    const where =
-      ctx.perfil === "CORRETOR"
-        ? { id, empresaId: ctx.empresaId, corretorId: ctx.usuarioId }
-        : { id, empresaId: ctx.empresaId };
-    const cota = await prisma.consorcioCota.findFirst({ where });
+    exigirPerfilConsorcio(ctx.perfil);
+    const cota = await prisma.consorcioCota.findFirst({ where: { AND: [escopoConsorcio(ctx), { id }] } });
     if (!cota) throw new Error("Cota de consórcio não encontrada.");
     const dataAss = dataAssembleia?.trim() ? new Date(`${dataAssembleia}T10:00:00`) : cota.dataAssembleia;
-    await prisma.consorcioCota.update({
-      where: { id: cota.id },
-      data: {
-        lanceLivreProprio: Math.max(0, lanceLivreProprio),
-        dataAssembleia: dataAss && !Number.isNaN(dataAss.getTime()) ? dataAss : null,
-      },
+    const lance = Number.isFinite(lanceLivreProprio) ? Math.max(0, lanceLivreProprio) : 0;
+    await prisma.$transaction(async (tx) => {
+      await tx.consorcioCota.update({
+        where: { id: cota.id },
+        data: {
+          lanceLivreProprio: lance,
+          dataAssembleia: dataAss && !Number.isNaN(dataAss.getTime()) ? dataAss : null,
+        },
+      });
+      await registrarHistorico(tx, ctx, "ConsorcioCota", cota.id, "lanceLivreProprio", String(cota.lanceLivreProprio), String(lance));
     });
     revalidatePath(PAINEIS[perfil].rota, "layout");
     return undefined;
@@ -129,13 +137,13 @@ export async function registrarLanceConsorcioAction(
 export async function excluirCotaConsorcioAction(perfil: Perfil, id: string): Promise<Resultado<undefined>> {
   return executar(async () => {
     const ctx = await exigirContexto(perfil);
-    const where =
-      ctx.perfil === "CORRETOR"
-        ? { id, empresaId: ctx.empresaId, corretorId: ctx.usuarioId }
-        : { id, empresaId: ctx.empresaId };
-    const cota = await prisma.consorcioCota.findFirst({ where });
+    exigirPerfilConsorcio(ctx.perfil);
+    const cota = await prisma.consorcioCota.findFirst({ where: { AND: [escopoConsorcio(ctx), { id }] } });
     if (!cota) throw new Error("Cota de consórcio não encontrada.");
-    await prisma.consorcioCota.delete({ where: { id: cota.id } });
+    await prisma.$transaction(async (tx) => {
+      await tx.consorcioCota.delete({ where: { id: cota.id } });
+      await registrarHistorico(tx, ctx, "ConsorcioCota", cota.id, "excluida", `${cota.clienteNome} · ${cota.administradora}`, null);
+    });
     revalidatePath(PAINEIS[perfil].rota, "layout");
     return undefined;
   });

@@ -10,15 +10,50 @@ export async function hashSenha(senha: string) {
   return bcrypt.hash(senha, 10);
 }
 
-/** Valida e-mail/senha (e 2FA quando ativo). Retorna o usuário com perfis ou null. */
-export async function verificarCredenciais(email: string, senha: string, codigoTotp?: string) {
+/** Senhas padrão conhecidas (seed/demonstração): quem entra com uma delas é obrigado a trocar. */
+const SENHAS_PADRAO = new Set(["ntcrm123"]);
+/** Tentativas erradas seguidas antes do bloqueio temporário. */
+export const LIMITE_FALHAS_LOGIN = 5;
+export const MINUTOS_BLOQUEIO_LOGIN = 15;
+
+async function registrarFalhaLogin(usuarioId: string, falhasAtuais: number) {
+  const falhas = falhasAtuais + 1;
+  const bloquear = falhas >= LIMITE_FALHAS_LOGIN;
+  await prisma.usuario.update({
+    where: { id: usuarioId },
+    data: bloquear
+      ? { falhasLogin: 0, bloqueadoAte: new Date(Date.now() + MINUTOS_BLOQUEIO_LOGIN * 60_000) }
+      : { falhasLogin: falhas },
+  });
+}
+
+/**
+ * Valida e-mail/senha (e 2FA quando ativo). Retorna o usuário com perfis, `{ bloqueado }` ou null.
+ *
+ * O login confere as credenciais duas vezes (loginAction para decidir o próximo passo e o
+ * authorize() do Auth.js). Por isso o código de recuperação do 2FA só é consumido quando
+ * `consumirCodigoRecuperacao` é true (no authorize), senão a segunda conferência o rejeitaria.
+ */
+export async function verificarCredenciais(
+  email: string,
+  senha: string,
+  codigoTotp?: string,
+  opcoes: { consumirCodigoRecuperacao?: boolean } = {},
+) {
+  const consumir = opcoes.consumirCodigoRecuperacao ?? true;
   const usuario = await prisma.usuario.findUnique({
     where: { email: email.trim().toLowerCase() },
     include: { perfis: true, empresa: { select: { ativa: true } } },
   });
   if (!usuario || !usuario.ativo || !usuario.empresa.ativa) return null;
+  if (usuario.bloqueadoAte && usuario.bloqueadoAte > new Date()) {
+    return { bloqueado: true as const, exigeTotp: false as const };
+  }
   const confere = await bcrypt.compare(senha, usuario.senhaHash);
-  if (!confere) return null;
+  if (!confere) {
+    await registrarFalhaLogin(usuario.id, usuario.falhasLogin);
+    return null;
+  }
 
   if (usuario.totpAtivo && usuario.totpSecret) {
     const codigo = codigoTotp?.trim() ?? "";
@@ -28,17 +63,31 @@ export async function verificarCredenciais(email: string, senha: string, codigoT
     const okTotp = verificarCodigoTotp(usuario.totpSecret, codigo);
     if (!okTotp) {
       const h = hashCodigoBackup(codigo);
-      if (!usuario.totpBackupHashes.includes(h)) return null;
-      // Consome o código de recuperação usado
-      await prisma.usuario.update({
-        where: { id: usuario.id },
-        data: { totpBackupHashes: usuario.totpBackupHashes.filter((x) => x !== h) },
-      });
+      if (!usuario.totpBackupHashes.includes(h)) {
+        await registrarFalhaLogin(usuario.id, usuario.falhasLogin);
+        return null;
+      }
+      if (consumir) {
+        await prisma.usuario.update({
+          where: { id: usuario.id },
+          data: { totpBackupHashes: usuario.totpBackupHashes.filter((x) => x !== h) },
+        });
+      }
     }
+  }
+
+  // PERMITIR_SENHA_PADRAO=1 só para desenvolvimento/testes automáticos com os dados de demonstração.
+  const usaSenhaPadrao = SENHAS_PADRAO.has(senha) && process.env.PERMITIR_SENHA_PADRAO !== "1";
+  if (usuario.falhasLogin > 0 || usuario.bloqueadoAte || (usaSenhaPadrao && !usuario.deveTrocarSenha)) {
+    await prisma.usuario.update({
+      where: { id: usuario.id },
+      data: { falhasLogin: 0, bloqueadoAte: null, ...(usaSenhaPadrao ? { deveTrocarSenha: true } : {}) },
+    });
   }
 
   return {
     exigeTotp: false as const,
+    bloqueado: false as const,
     id: usuario.id,
     nome: usuario.nome,
     email: usuario.email,
@@ -46,9 +95,13 @@ export async function verificarCredenciais(email: string, senha: string, codigoT
     imobiliariaId: usuario.imobiliariaId,
     correspondenteId: usuario.correspondenteId,
     superAdmin: usuario.superAdmin,
+    deveTrocarSenha: usuario.deveTrocarSenha || usaSenhaPadrao,
     perfis: usuario.perfis.map((p) => p.perfil),
   };
 }
+
+const escaparHtml = (t: string) =>
+  t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
 
@@ -68,7 +121,7 @@ export async function solicitarRecuperacao(email: string, baseUrl: string) {
     para: usuario.email,
     assunto: "Redefinir senha · NT CRM",
     texto: `Olá ${usuario.nome}, use este link (válido por 1 hora) para criar uma nova senha no NT CRM: ${link}`,
-    html: `<p>Olá <strong>${usuario.nome}</strong>,</p><p>Recebemos uma solicitação para redefinir sua senha no <strong>NT CRM</strong>.</p><p><a href="${link}" style="display:inline-block;padding:10px 18px;background:#e3261c;color:#fff;text-decoration:none;border-radius:6px;">Redefinir minha senha</a></p><p style="font-size:12px;color:#666;">Este link expira em 1 hora. Se você não solicitou, ignore este e-mail.</p>`,
+    html: `<p>Olá <strong>${escaparHtml(usuario.nome)}</strong>,</p><p>Recebemos uma solicitação para redefinir sua senha no <strong>NT CRM</strong>.</p><p><a href="${link}" style="display:inline-block;padding:10px 18px;background:#e3261c;color:#fff;text-decoration:none;border-radius:6px;">Redefinir minha senha</a></p><p style="font-size:12px;color:#666;">Este link expira em 1 hora. Se você não solicitou, ignore este e-mail.</p>`,
   });
 }
 
@@ -79,8 +132,12 @@ export async function redefinirSenha(token: string, novaSenha: string) {
   }
   const senhaHash = await hashSenha(novaSenha);
   await prisma.$transaction([
-    prisma.usuario.update({ where: { id: registro.usuarioId }, data: { senhaHash } }),
-    prisma.tokenSenha.update({ where: { id: registro.id }, data: { usadoEm: new Date() } }),
+    prisma.usuario.update({
+      where: { id: registro.usuarioId },
+      data: { senhaHash, deveTrocarSenha: false, falhasLogin: 0, bloqueadoAte: null },
+    }),
+    // Usa este e invalida qualquer outro link de redefinição ainda aberto
+    prisma.tokenSenha.updateMany({ where: { usuarioId: registro.usuarioId, usadoEm: null }, data: { usadoEm: new Date() } }),
   ]);
 }
 

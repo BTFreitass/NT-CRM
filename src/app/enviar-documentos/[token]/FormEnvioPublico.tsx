@@ -9,6 +9,31 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 
+/** Mesmo limite do servidor (src/lib/storage.ts). */
+const TAMANHO_MAXIMO_ENVIO = 3.5 * 1024 * 1024;
+const LADO_MAXIMO_FOTO = 2200;
+
+/**
+ * Foto grande de celular (JPG/PNG/WEBP acima de 1,5 MB) é redimensionada e convertida para JPEG
+ * no próprio aparelho antes do envio. PDF e formatos que o navegador não abre seguem como estão.
+ */
+async function reduzirFotoSeNecessario(arquivo: File): Promise<File> {
+  if (!/^image\/(jpeg|png|webp)$/.test(arquivo.type) || arquivo.size <= 1.5 * 1024 * 1024) return arquivo;
+  try {
+    const bitmap = await createImageBitmap(arquivo);
+    const escala = Math.min(1, LADO_MAXIMO_FOTO / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * escala);
+    canvas.height = Math.round(bitmap.height * escala);
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", 0.82));
+    if (!blob || blob.size >= arquivo.size) return arquivo;
+    return new File([blob], arquivo.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+  } catch {
+    return arquivo;
+  }
+}
+
 export function FormEnvioPublico({
   token,
   checklistPF,
@@ -39,30 +64,24 @@ export function FormEnvioPublico({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!arquivo) return void toast.error("Selecione um arquivo (PDF ou imagem).");
-    if (arquivo.size > 200_000) {
-      return void toast.error("Arquivo muito grande para envio rápido (máximo 200 KB — tire uma foto compacta ou PDF leve).");
-    }
+    const original = arquivo;
+    if (!original) return void toast.error("Selecione um arquivo (PDF ou imagem).");
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = String(reader.result ?? "");
-      startTransition(async () => {
-        const res = await enviarDocumentoPublicoAction(token, {
-          tipo,
-          categoriaPessoa: aba,
-          nomeArquivo: arquivo.name,
-          url: dataUrl,
-          mimeType: arquivo.type,
-          tamanho: arquivo.size,
-        });
-        if (!res.ok) return void toast.error(res.erro);
-        toast.success(`Documento (${aba}) enviado com sucesso!`);
-        setArquivo(null);
-        router.refresh();
-      });
-    };
-    reader.readAsDataURL(arquivo);
+    startTransition(async () => {
+      const preparado = await reduzirFotoSeNecessario(original);
+      if (preparado.size > TAMANHO_MAXIMO_ENVIO) {
+        return void toast.error("Arquivo maior que 3,5 MB. Tire uma foto com menos resolução ou envie em PDF.");
+      }
+      const fd = new FormData();
+      fd.set("tipo", tipo);
+      fd.set("categoriaPessoa", aba);
+      fd.set("arquivo", preparado);
+      const res = await enviarDocumentoPublicoAction(token, fd);
+      if (!res.ok) return void toast.error(res.erro);
+      toast.success(`Documento (${aba}) enviado com sucesso!`);
+      setArquivo(null);
+      router.refresh();
+    });
   }
 
   return (
@@ -139,11 +158,12 @@ export function FormEnvioPublico({
           <Label className="text-xs">Arquivo (foto ou PDF) *</Label>
           <input
             type="file"
-            accept="image/*,.pdf"
+            accept="image/jpeg,image/png,image/webp,image/heic,application/pdf"
             onChange={(e) => setArquivo(e.target.files?.[0] ?? null)}
             className="rounded-md border bg-background p-2 text-xs"
             required
           />
+          <p className="text-[11px] text-muted-foreground">PDF, JPG, PNG, WEBP ou HEIC, até 3,5 MB. Fotos grandes são reduzidas automaticamente.</p>
         </div>
 
         <Button type="submit" disabled={pendente} className="w-fit gap-2">

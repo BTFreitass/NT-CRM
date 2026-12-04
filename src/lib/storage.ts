@@ -54,6 +54,14 @@ export async function salvarArquivo(chave: string, conteudo: ArrayBuffer, mimeTy
 
 /** Para download: URL assinada (Supabase) ou o conteúdo (local). */
 export async function abrirArquivo(ref: string): Promise<{ redirecionar: string } | { conteudo: Buffer }> {
+  // Documentos enviados pelo link público antes de 04/12/2026 foram gravados como data URL no banco.
+  if (ref.startsWith("data:")) {
+    const virgula = ref.indexOf(",");
+    if (virgula < 0) throw new Error("Arquivo inválido.");
+    const cabecalho = ref.slice(5, virgula);
+    const corpo = ref.slice(virgula + 1);
+    return { conteudo: cabecalho.endsWith(";base64") ? Buffer.from(corpo, "base64") : Buffer.from(decodeURIComponent(corpo)) };
+  }
   if (ref.startsWith("local:")) {
     const caminho = path.join(PASTA_LOCAL, ref.slice(6));
     if (!caminho.startsWith(PASTA_LOCAL)) throw new Error("Caminho inválido.");
@@ -73,6 +81,7 @@ export async function abrirArquivo(ref: string): Promise<{ redirecionar: string 
 }
 
 export async function apagarArquivo(ref: string) {
+  if (ref.startsWith("data:")) return;
   if (ref.startsWith("local:")) {
     await rm(path.join(PASTA_LOCAL, ref.slice(6)), { force: true });
     return;
@@ -85,6 +94,13 @@ export async function apagarArquivo(ref: string) {
     body: JSON.stringify({ prefixes: [ref.slice(9)] }),
   });
 }
+
+/**
+ * Tipos que o navegador pode abrir na própria aba sem risco (PDF e imagens raster).
+ * Qualquer outro tipo é servido como download, para que um arquivo HTML/SVG enviado por
+ * alguém não rode como página dentro do domínio do sistema.
+ */
+export const TIPOS_EXIBICAO_SEGURA = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif"]);
 
 /** Nome de arquivo seguro para usar na chave. */
 export function nomeSeguro(nome: string) {

@@ -97,7 +97,7 @@ export async function salvarUsuario(ctx: Contexto, id: string | null, dados: unk
   return prisma.$transaction(async (tx) => {
     if (!id) {
       const u = await tx.usuario.create({
-        data: { ...base, empresaId: ctx.empresaId, senhaHash: await bcrypt.hash(d.senha!, 10), perfis: { create: d.perfis.map((perfil) => ({ perfil })) } },
+        data: { ...base, empresaId: ctx.empresaId, senhaHash: await bcrypt.hash(d.senha!, 10), deveTrocarSenha: true, perfis: { create: d.perfis.map((perfil) => ({ perfil })) } },
       });
       await registrarHistorico(tx, ctx, "Usuario", u.id, "criado", null, `${u.nome} (${d.perfis.join(", ")})`);
       return u.id;
@@ -110,7 +110,16 @@ export async function salvarUsuario(ctx: Contexto, id: string | null, dados: unk
     if (id === ctx.usuarioId && ctx.perfil === "GESTOR" && !d.perfis.includes("GESTOR")) throw new ErroNegocio("Você não pode remover o seu próprio perfil de gestor.");
 
     await registrarDiferencas(tx, ctx, "Usuario", id, { ...atual, perfis: atual.perfis.map((p) => p.perfil).sort().join(", ") }, { ...base, perfis: [...d.perfis].sort().join(", ") });
-    await tx.usuario.update({ where: { id }, data: { ...base, ...(d.senha ? { senhaHash: await bcrypt.hash(d.senha, 10) } : {}) } });
+    const novaSenha = d.senha
+      ? {
+          senhaHash: await bcrypt.hash(d.senha, 10),
+          // Senha definida por outra pessoa: o dono da conta troca no próximo acesso
+          deveTrocarSenha: id !== ctx.usuarioId,
+          falhasLogin: 0,
+          bloqueadoAte: null,
+        }
+      : {};
+    await tx.usuario.update({ where: { id }, data: { ...base, ...novaSenha } });
     if (d.senha) await registrarHistorico(tx, ctx, "Usuario", id, "senha", null, "redefinida");
     await tx.usuarioPerfil.deleteMany({ where: { usuarioId: id } });
     await tx.usuarioPerfil.createMany({ data: d.perfis.map((perfil) => ({ usuarioId: id, perfil })) });
@@ -118,12 +127,17 @@ export async function salvarUsuario(ctx: Contexto, id: string | null, dados: unk
   });
 }
 
+/** Senhas que não podem ser escolhidas (padrão de demonstração, públicas no repositório). */
+const SENHAS_PROIBIDAS = new Set(["ntcrm123", "12345678", "senha123"]);
+
 export async function trocarSenha(ctx: Contexto, dados: unknown) {
   const d = trocarSenhaSchema.parse(dados);
   const u = await prisma.usuario.findUniqueOrThrow({ where: { id: ctx.usuarioId } });
   if (!(await bcrypt.compare(d.atual, u.senhaHash))) throw new ErroNegocio("Senha atual incorreta.");
+  if (d.nova === d.atual) throw new ErroNegocio("A nova senha precisa ser diferente da atual.");
+  if (SENHAS_PROIBIDAS.has(d.nova.toLowerCase())) throw new ErroNegocio("Escolha uma senha diferente da senha padrão do sistema.");
   await prisma.$transaction(async (tx) => {
-    await tx.usuario.update({ where: { id: u.id }, data: { senhaHash: await bcrypt.hash(d.nova, 10) } });
+    await tx.usuario.update({ where: { id: u.id }, data: { senhaHash: await bcrypt.hash(d.nova, 10), deveTrocarSenha: false } });
     await registrarHistorico(tx, ctx, "Usuario", u.id, "senha", null, "alterada pelo próprio usuário");
   });
 }

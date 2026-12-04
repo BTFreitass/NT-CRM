@@ -238,6 +238,9 @@ model Usuario {
   totpSecret       String?
   totpAtivo        Boolean  @default(false)
   totpBackupHashes String[] @default([])
+  deveTrocarSenha  Boolean  @default(false)
+  falhasLogin      Int      @default(0)
+  bloqueadoAte     DateTime?
   imobiliariaId    String?
   correspondenteId String?
   pessoaId         String?  @unique

@@ -7,9 +7,10 @@ import { obterDefinicaoPlano } from "./planos.regras";
 export async function verificarSuperAdmin(usuarioId: string): Promise<boolean> {
   const u = await prisma.usuario.findUnique({
     where: { id: usuarioId },
-    select: { superAdmin: true, email: true, ativo: true },
+    select: { superAdmin: true, email: true, ativo: true, deveTrocarSenha: true },
   });
-  if (!u || !u.ativo) return false;
+  // Conta com senha padrão/pendente de troca não usa poderes de Super-Admin até trocar a senha
+  if (!u || !u.ativo || u.deveTrocarSenha) return false;
   if (u.superAdmin) return true;
   const listaEnv = (process.env.SUPER_ADMIN_EMAILS ?? "")
     .split(",")
