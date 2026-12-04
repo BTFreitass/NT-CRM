@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 import type { StatusAssinatura } from "@/generated/prisma/enums";
 import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { ErroNegocio, executar, type Resultado } from "@/lib/result";
-import { atualizarEmpresaSuperAdmin } from "@/modules/saas/superadmin.service";
+import { atualizarEmpresaSuperAdmin, verificarSuperAdmin } from "@/modules/saas/superadmin.service";
 
 export async function atualizarEmpresaSaasAction(
   empresaId: string,
@@ -14,6 +15,111 @@ export async function atualizarEmpresaSaasAction(
     const session = await auth();
     if (!session?.user?.id) throw new ErroNegocio("Sessão expirada.");
     await atualizarEmpresaSuperAdmin(session.user.id, empresaId, dados);
+    revalidatePath("/super-admin");
+    return undefined;
+  });
+}
+
+export async function renomearEmpresaSaasAction(
+  empresaId: string,
+  nome: string,
+  slug: string,
+): Promise<Resultado<undefined>> {
+  return executar(async () => {
+    const session = await auth();
+    if (!session?.user?.id || !(await verificarSuperAdmin(session.user.id))) {
+      throw new ErroNegocio("Acesso restrito ao Super-Admin.");
+    }
+    const nomeLimpo = nome.trim();
+    const slugLimpo = slug
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-")
+      .replace(/^-|-$/g, "");
+    if (nomeLimpo.length < 2) throw new ErroNegocio("Informe um nome válido.");
+    if (slugLimpo.length < 2) throw new ErroNegocio("Informe um slug válido (letras, números e hífen).");
+
+    const conflito = await prisma.empresa.findFirst({
+      where: { slug: slugLimpo, id: { not: empresaId } },
+      select: { id: true },
+    });
+    if (conflito) throw new ErroNegocio("Já existe outra empresa usando esse slug.");
+
+    await prisma.empresa.update({
+      where: { id: empresaId },
+      data: { nome: nomeLimpo, slug: slugLimpo },
+    });
+    revalidatePath("/super-admin");
+    return undefined;
+  });
+}
+
+export async function excluirEmpresaSaasAction(empresaId: string): Promise<Resultado<undefined>> {
+  return executar(async () => {
+    const session = await auth();
+    if (!session?.user?.id || !(await verificarSuperAdmin(session.user.id))) {
+      throw new ErroNegocio("Acesso restrito ao Super-Admin.");
+    }
+    if (session.user.empresaId === empresaId) {
+      throw new ErroNegocio("Você não pode excluir a própria empresa em que está logado.");
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.usuario.updateMany({ where: { empresaId }, data: { imobiliariaId: null, correspondenteId: null, pessoaId: null } });
+      await tx.modeloContrato.updateMany({ where: { empresaId }, data: { empreendimentoId: null } });
+      await tx.usuarioPerfil.deleteMany({ where: { usuario: { empresaId } } });
+      await tx.notificacao.deleteMany({ where: { empresaId } });
+      await tx.historico.deleteMany({ where: { empresaId } });
+      await tx.documento.deleteMany({ where: { empresaId } });
+      await tx.mensagem.deleteMany({ where: { empresaId } });
+      await tx.tarefa.deleteMany({ where: { empresaId } });
+      await tx.interacao.deleteMany({ where: { empresaId } });
+      await tx.contratoLocacao.deleteMany({ where: { empresaId } });
+      await tx.envioDocumentoToken.deleteMany({ where: { empresaId } });
+      await tx.treinamentoVideo.deleteMany({ where: { empresaId } });
+      await tx.seguroImobiliario.deleteMany({ where: { empresaId } });
+      await tx.indiceReajuste.deleteMany({ where: { empresaId } });
+      await tx.assinaturaDocumento.deleteMany({ where: { empresaId } });
+      await tx.lancamentoFinanceiro.deleteMany({ where: { empresaId } });
+      await tx.chaveMovimentacao.deleteMany({ where: { empresaId } });
+      await tx.grupoPermissao.deleteMany({ where: { empresaId } });
+      await tx.metaComercial.deleteMany({ where: { empresaId } });
+      await tx.imovelAvulso.deleteMany({ where: { empresaId } });
+      await tx.comunicado.deleteMany({ where: { empresaId } });
+      await tx.materialEmpreendimento.deleteMany({ where: { empresaId } });
+      await tx.templateMensagem.deleteMany({ where: { empresaId } });
+      await tx.faturaSaaS.deleteMany({ where: { empresaId } });
+      await tx.analiseIA.deleteMany({ where: { empresaId } });
+      await tx.pesquisaSatisfacao.deleteMany({ where: { empresaId } });
+      await tx.chamadoAssistencia.deleteMany({ where: { empresaId } });
+      await tx.etapaObra.deleteMany({ where: { empresaId } });
+      await tx.boleto.deleteMany({ where: { empresaId } });
+      await tx.integracaoLog.deleteMany({ where: { empresaId } });
+      await tx.integracaoConfig.deleteMany({ where: { empresaId } });
+      await tx.webhookLog.deleteMany({ where: { empresaId } });
+      await tx.webhookEntrada.deleteMany({ where: { empresaId } });
+      await tx.plantao.deleteMany({ where: { empresaId } });
+      await tx.filaDistribuicao.deleteMany({ where: { empresaId } });
+      await tx.cessao.deleteMany({ where: { empresaId } });
+      await tx.comissao.deleteMany({ where: { empresaId } });
+      await tx.pagamentoLote.deleteMany({ where: { empresaId } });
+      await tx.comissaoRegra.deleteMany({ where: { empresaId } });
+      await tx.repasse.deleteMany({ where: { empresaId } });
+      await tx.contrato.deleteMany({ where: { empresaId } });
+      await tx.modeloContrato.deleteMany({ where: { empresaId } });
+      await tx.reserva.deleteMany({ where: { empresaId } });
+      await tx.preCadastro.deleteMany({ where: { empresaId } });
+      await tx.tabelaPreco.deleteMany({ where: { empresaId } });
+      await tx.lead.deleteMany({ where: { empresaId } });
+      await tx.pessoa.deleteMany({ where: { empresaId } });
+      await tx.empreendimento.deleteMany({ where: { empresaId } });
+      await tx.workflowSituacao.deleteMany({ where: { empresaId } });
+      await tx.imobiliaria.deleteMany({ where: { empresaId } });
+      await tx.correspondente.deleteMany({ where: { empresaId } });
+      await tx.usuario.deleteMany({ where: { empresaId } });
+      await tx.empresa.delete({ where: { id: empresaId } });
+    });
+
     revalidatePath("/super-admin");
     return undefined;
   });

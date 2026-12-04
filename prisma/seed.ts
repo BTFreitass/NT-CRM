@@ -117,6 +117,7 @@ const LIMPEZA_PRODUCAO = "limpeza-dados-demo-2026-12-03";
 const EQUIPE_INICIAL = "equipe-inicial-2026-12-03";
 const EQUIPE_VIRTUS = "equipe-virtus-2026-12-03";
 const CORRESPONDENTES_VIRTUS = "correspondentes-virtus-2026-12-03";
+const EMPRESA_VIRTUS_ONLY = "empresa-virtus-2026-12-04";
 const DOMINIOS_DEMO = ["@ntcrm.com.br", "@exemplo.com.br"];
 const EMAILS_PRESERVADOS = new Set(["gestor@ntcrm.com.br", "superadmin@ntcrm.com.br"]);
 
@@ -252,6 +253,59 @@ async function criarCorrespondentesVirtusUnicaVez(empresaId: string) {
     },
   });
   console.log("Correspondentes Virtus criados (%d novos logins).", criados);
+}
+
+async function configurarEmpresaVirtusUnicaVez() {
+  const jaFez = await prisma.historico.findFirst({
+    where: { entidade: "Sistema", entidadeId: EMPRESA_VIRTUS_ONLY },
+  });
+  if (jaFez) return;
+
+  // Renomeia a empresa principal (slug "nt") para Virtus Imobiliária (slug "virtus")
+  const principal =
+    (await prisma.empresa.findUnique({ where: { slug: "nt" } })) ??
+    (await prisma.empresa.findFirst({ orderBy: { criadoEm: "asc" } }));
+
+  if (principal) {
+    const slugVirtusLivre = !(await prisma.empresa.findFirst({
+      where: { slug: "virtus", id: { not: principal.id } },
+    }));
+    await prisma.empresa.update({
+      where: { id: principal.id },
+      data: {
+        nome: "Virtus Imobiliária",
+        ...(slugVirtusLivre ? { slug: "virtus" } : {}),
+      },
+    });
+  }
+
+  // Remove a empresa fictícia de exemplo (slug "exemplo") se existir e não tiver usuários
+  const exemplo = await prisma.empresa.findUnique({
+    where: { slug: "exemplo" },
+    include: { _count: { select: { usuarios: true } } },
+  });
+  if (exemplo && exemplo._count.usuarios === 0 && exemplo.id !== principal?.id) {
+    await prisma.workflowSituacao.deleteMany({ where: { empresaId: exemplo.id } });
+    await prisma.modeloContrato.deleteMany({ where: { empresaId: exemplo.id } });
+    await prisma.templateMensagem.deleteMany({ where: { empresaId: exemplo.id } });
+    await prisma.integracaoConfig.deleteMany({ where: { empresaId: exemplo.id } });
+    await prisma.faturaSaaS.deleteMany({ where: { empresaId: exemplo.id } });
+    await prisma.historico.deleteMany({ where: { empresaId: exemplo.id } });
+    await prisma.empresa.delete({ where: { id: exemplo.id } });
+    console.log("Empresa fictícia 'exemplo' removida.");
+  }
+
+  if (principal) {
+    await prisma.historico.create({
+      data: {
+        empresaId: principal.id,
+        entidade: "Sistema",
+        entidadeId: EMPRESA_VIRTUS_ONLY,
+        campo: "empresa",
+        depois: "Virtus Imobiliária (slug: virtus)",
+      },
+    });
+  }
 }
 
 async function limparDadosDemoUnicaVez() {
@@ -397,6 +451,7 @@ async function main() {
 
         await criarEquipeInicialUnicaVez(empresasExistentes[0].id);
         await criarCorrespondentesVirtusUnicaVez(empresasExistentes[0].id);
+        await configurarEmpresaVirtusUnicaVez();
       }
 
       console.log("Banco pronto: conferi padrões de workflow e conta Super-Admin.");
