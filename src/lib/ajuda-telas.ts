@@ -6,6 +6,13 @@ export interface AjudaTela {
 
 const AJUDA_POR_SUFIXO: Array<{ teste: (path: string) => boolean; ajuda: AjudaTela }> = [
   {
+    teste: (p) => p.endsWith("/consorcios"),
+    ajuda: {
+      titulo: "Consórcios Imobiliários (Planilha Virtus)",
+      resumo: "Simule cartas de crédito com embutido, adesão na 1ª ou diluída, seguro 0,061%, parcela reduzida e tabela pós-contemplação (Sorteio, Fixo 25%, Fixo 50%, Lance Livre e Máximo), e acompanhe cotas e lances.",
+    },
+  },
+  {
     teste: (p) => p.endsWith("/locacoes"),
     ajuda: {
       titulo: "Gestão de Locações",

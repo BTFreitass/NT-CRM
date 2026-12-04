@@ -4,15 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { escopoPreCadastro, type Contexto } from "@/lib/scope";
 import { notificar, notificarLideranca } from "@/modules/notificacoes/notificacoes.service";
 import { PAINEIS } from "@/lib/paineis";
+import { DOCUMENTOS_PF, DOCUMENTOS_PJ, inferirCategoriaDocumento, type CategoriaDocumento } from "./catalogo-pf-pj";
 
-export const CHECKLIST_CREDITO = [
-  "RG / CPF ou CNH",
-  "Comprovante de Renda (3 últimos holerites)",
-  "Extrato do FGTS",
-  "Comprovante de Residência",
-  "Certidão de Estado Civil",
-  "Declaração de IRPF (se declarante)",
-] as const;
+export const CHECKLIST_CREDITO = DOCUMENTOS_PF;
+export const CHECKLIST_CREDITO_PJ = DOCUMENTOS_PJ;
 
 export async function gerarLinkEnvioDocumentos(ctx: Contexto, preCadastroId: string) {
   const pre = await prisma.preCadastro.findFirst({
@@ -53,13 +48,13 @@ export async function obterEnvioPorToken(token: string) {
       select: {
         id: true,
         corretorId: true,
-        pessoa: { select: { nome: true } },
+        pessoa: { select: { nome: true, tipoPessoa: true } },
         empreendimento: { select: { nome: true } },
       },
     }),
     prisma.documento.findMany({
       where: { empresaId: reg.empresaId, entidade: "PreCadastro", entidadeId: reg.preCadastroId },
-      select: { id: true, tipo: true, nomeArquivo: true, status: true, criadoEm: true },
+      select: { id: true, tipo: true, categoriaPessoa: true, nomeArquivo: true, status: true, criadoEm: true },
       orderBy: { criadoEm: "desc" },
     }),
   ]);
@@ -70,7 +65,7 @@ export async function obterEnvioPorToken(token: string) {
 
 export async function registrarDocumentoPublico(
   token: string,
-  dados: { tipo: string; nomeArquivo: string; url: string; mimeType?: string; tamanho?: number },
+  dados: { tipo: string; categoriaPessoa?: CategoriaDocumento; nomeArquivo: string; url: string; mimeType?: string; tamanho?: number },
 ) {
   const info = await obterEnvioPorToken(token);
   if (!info) return { ok: false as const, erro: "Link inválido ou expirado." };
@@ -78,12 +73,19 @@ export async function registrarDocumentoPublico(
     return { ok: false as const, erro: "Selecione o tipo e o arquivo para enviar." };
   }
 
+  const categoriaPessoa: CategoriaDocumento =
+    dados.categoriaPessoa === "PF" || dados.categoriaPessoa === "PJ" || dados.categoriaPessoa === "PROCESSO"
+      ? dados.categoriaPessoa
+      : inferirCategoriaDocumento(dados.tipo);
+
   await prisma.$transaction(async (tx) => {
+    const tokReg = await tx.envioDocumentoToken.findUniqueOrThrow({ where: { token }, select: { empresaId: true } });
     await tx.documento.create({
       data: {
-        empresaId: info.empresa.slug ? (await tx.envioDocumentoToken.findUniqueOrThrow({ where: { token } })).empresaId : "",
+        empresaId: tokReg.empresaId,
         entidade: "PreCadastro",
         entidadeId: info.preCadastro.id,
+        categoriaPessoa,
         tipo: dados.tipo,
         nomeArquivo: dados.nomeArquivo.slice(0, 180),
         url: dados.url.slice(0, 300_000),
@@ -92,7 +94,6 @@ export async function registrarDocumentoPublico(
         enviadoPorId: info.preCadastro.corretorId,
       },
     });
-    const tokReg = await tx.envioDocumentoToken.findUniqueOrThrow({ where: { token }, select: { empresaId: true } });
     await notificar(tx, {
       empresaId: tokReg.empresaId,
       usuarioId: info.preCadastro.corretorId,

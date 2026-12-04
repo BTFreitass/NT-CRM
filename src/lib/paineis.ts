@@ -101,6 +101,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
             { titulo: "Minhas comissões", href: `${base}/comissoes` },
             { titulo: "Repasses", href: `${base}/repasses` },
             { titulo: "Locações", href: `${base}/locacoes` },
+            { titulo: "Consórcios", href: `${base}/consorcios` },
             { titulo: "Simulador de financiamento", href: `${base}/simulador` },
           ],
         },
@@ -121,6 +122,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
           itens: [
             { titulo: "Comissões", href: `${base}/comissoes` },
             { titulo: "Repasses", href: `${base}/repasses` },
+            { titulo: "Consórcios", href: `${base}/consorcios` },
           ],
         },
         agenda,
@@ -141,6 +143,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
             { titulo: "Comissões", href: `${base}/comissoes` },
             { titulo: "Repasses", href: `${base}/repasses` },
             { titulo: "Locações", href: `${base}/locacoes` },
+            { titulo: "Consórcios", href: `${base}/consorcios` },
           ],
         },
         agenda,
@@ -189,6 +192,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
             { titulo: "Lotes de pagamento", href: `${base}/comissoes/lotes` },
             { titulo: "Financeiro interno", href: `${base}/financeiro` },
             { titulo: "Locações", href: `${base}/locacoes` },
+            { titulo: "Consórcios", href: `${base}/consorcios` },
             { titulo: "Índices (INCC/IPCA/IGP-M)", href: `${base}/indices` },
             { titulo: "Seguros imobiliários", href: `${base}/seguros` },
             { titulo: "Assistência técnica", href: `${base}/pos-venda/assistencia` },
@@ -225,6 +229,7 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
         disponibilidade,
         { titulo: "Equipe", href: `${base}/equipe` },
         { titulo: "Grupos e permissões", href: `${base}/grupos` },
+        { titulo: "Consórcios", href: `${base}/consorcios` },
         { titulo: "Simulador", href: `${base}/simulador` },
       ];
     case "PDV":

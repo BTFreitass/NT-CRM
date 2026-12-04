@@ -150,9 +150,11 @@ export async function FichaPreCadastro({ perfil, id }: { perfil: Perfil; id: str
                 checklist={f.checklist}
                 podeAvaliar={f.podeAvaliar}
                 usuarioId={ctx.usuarioId}
+                categoriaInicial={pc.pessoa.tipoPessoa === "PJ" ? "PJ" : "PF"}
                 documentos={f.documentos.map((d) => ({
                   id: d.id,
                   tipo: d.tipo,
+                  categoriaPessoa: d.categoriaPessoa,
                   nomeArquivo: d.nomeArquivo,
                   status: d.status,
                   motivoRecusa: d.motivoRecusa,

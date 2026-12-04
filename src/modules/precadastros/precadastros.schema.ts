@@ -15,7 +15,7 @@ const dinheiroOpcional = z.preprocess(
 );
 const texto = z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), z.string().trim().max(2000).nullable().optional());
 
-export const BANCOS = ["Caixa", "Banco do Brasil", "Bradesco", "Itaú", "Santander", "Banese", "Inter", "Outro"];
+export const BANCOS = ["Caixa", "Banco do Brasil", "Bradesco", "Itaú", "Santander", "Banese", "Inter", "Consórcio", "Outro"];
 
 export const novoPreCadastroSchema = z.object({
   leadId: z.string().min(1),

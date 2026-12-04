@@ -102,10 +102,13 @@ export async function FichaLead({ perfil, id, aba }: { perfil: Perfil; id: strin
         responsaveis={podeTransferirLead(ctx) ? opcoes.corretores.map((c) => ({ id: c.id, nome: c.nome })) : []}
         empreendimentos={opcoes.empreendimentos}
         dados={{
+          tipoPessoa: p.tipoPessoa === "PJ" ? "PJ" : "PF",
           nome: p.nome,
+          razaoSocial: p.razaoSocial ?? "",
           telefone: p.telefone ?? "",
           email: p.email ?? "",
           cpf: p.cpf ?? "",
+          cnpj: p.cnpj ?? "",
           rendaFamiliar: p.rendaFamiliar ? String(p.rendaFamiliar) : "",
           estadoCivil: p.estadoCivil ?? "",
           profissao: p.profissao ?? "",

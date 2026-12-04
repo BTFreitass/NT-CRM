@@ -182,6 +182,7 @@ model Empresa {
 
   usuarios        Usuario[]
   locacoes        ContratoLocacao[]
+  consorcios      ConsorcioCota[]
   imobiliarias    Imobiliaria[]
   correspondentes Correspondente[]
   empreendimentos Empreendimento[]
@@ -258,6 +259,7 @@ model Usuario {
   historicos       Historico[]
   notificacoes     Notificacao[]
   documentos       Documento[]
+  consorcios       ConsorcioCota[] @relation("ConsorcioCorretor")
   mensagens        Mensagem[]
   tokens           TokenSenha[]
   filasMembro      FilaMembro[]
@@ -446,8 +448,11 @@ model Unidade {
 model Pessoa {
   id            String    @id @default(cuid())
   empresaId     String
+  tipoPessoa    String    @default("PF")
   nome          String
+  razaoSocial   String?
   cpf           String?
+  cnpj          String?
   email         String?
   telefone      String?
   nascimento    DateTime?
@@ -474,6 +479,7 @@ model Pessoa {
   pesquisas    PesquisaSatisfacao[]
 
   @@unique([empresaId, cpf])
+  @@unique([empresaId, cnpj])
   @@index([empresaId, telefone])
   @@index([empresaId, email])
 }
@@ -613,9 +619,10 @@ model Notificacao {
 model Documento {
   id           String          @id @default(cuid())
   empresaId    String
-  entidade     String
-  entidadeId   String
-  tipo         String
+  entidade        String
+  entidadeId      String
+  categoriaPessoa String          @default("PF")
+  tipo            String
   nomeArquivo  String
   url          String
   tamanho      Int?
@@ -1536,4 +1543,40 @@ model ContratoLocacao {
   empresa Empresa @relation(fields: [empresaId], references: [id])
 
   @@index([empresaId, status])
+}
+
+/// Cota / Carta de Consórcio Imobiliário (fiel à planilha da Virtus: taxas, embutido, lances e contemplação).
+model ConsorcioCota {
+  id                       String    @id @default(cuid())
+  empresaId                String
+  corretorId               String
+  clienteNome              String
+  clienteTelefone          String?
+  administradora           String
+  grupo                    String?
+  cota                     String?
+  valorCarta               Decimal   @db.Decimal(14, 2)
+  embutidoPct              Decimal   @default(25) @db.Decimal(6, 2)
+  taxaAdmPct               Decimal   @default(18.5) @db.Decimal(6, 2)
+  taxaAdesaoPct            Decimal   @default(0.5) @db.Decimal(6, 2)
+  modoAdesao               String    @default("PRIMEIRA")
+  fundoReservaPct          Decimal   @default(3) @db.Decimal(6, 2)
+  seguroMensalPct          Decimal   @default(0.061) @db.Decimal(6, 4)
+  reducaoParcelaPct        Decimal   @default(50) @db.Decimal(6, 2)
+  assembleiasRealizadas    Int       @default(0)
+  prazoRestante            Int       @default(120)
+  mesContemplacaoSimulado  Int       @default(6)
+  lanceLivreProprio        Decimal   @default(0) @db.Decimal(14, 2)
+  valorParcela             Decimal   @db.Decimal(14, 2)
+  dataAssembleia           DateTime?
+  status                   String    @default("SIMULACAO")
+  observacoes              String?
+  criadoEm                 DateTime  @default(now())
+  atualizadoEm             DateTime  @updatedAt
+
+  empresa  Empresa @relation(fields: [empresaId], references: [id])
+  corretor Usuario @relation("ConsorcioCorretor", fields: [corretorId], references: [id])
+
+  @@index([empresaId, status])
+  @@index([empresaId, corretorId])
 }

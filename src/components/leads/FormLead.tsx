@@ -128,8 +128,17 @@ export function FormLead({
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        {campo("nome", "Nome *", { autoFocus: modo === "novo" })}
+        <div className="grid gap-1.5 sm:col-span-2">
+          <Label htmlFor="f-tipoPessoa">Tipo de cliente (Pessoa Física / Jurídica)</Label>
+          <select id="f-tipoPessoa" className={sel} {...register("tipoPessoa")}>
+            <option value="PF">Pessoa Física (PF · CPF)</option>
+            <option value="PJ">Pessoa Jurídica (PJ · CNPJ)</option>
+          </select>
+        </div>
+        {campo("nome", "Nome / Contato *", { autoFocus: modo === "novo" })}
         {campo("telefone", "Telefone *", { inputMode: "tel", placeholder: "(79) 99999-0000", onBlur: checarDuplicidade })}
+        {campo("razaoSocial", "Razão Social (para PJ)", { placeholder: "Opcional para Pessoa Física" })}
+        {campo("cnpj", "CNPJ (para PJ)", { inputMode: "numeric", placeholder: "00.000.000/0001-00" })}
         {campo("email", "E-mail", { type: "email", onBlur: checarDuplicidade })}
         <div className="grid gap-1.5">
           <Label htmlFor="f-empreendimentoId">Empreendimento{modo === "novo" ? " *" : ""}</Label>

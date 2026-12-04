@@ -225,10 +225,13 @@ export async function criarLead(ctx: Contexto, dados: unknown) {
 
   return prisma.$transaction(async (tx) => {
     const dadosPessoa = {
+      tipoPessoa: d.tipoPessoa ?? "PF",
       nome: d.nome,
+      razaoSocial: d.razaoSocial ?? null,
       email: d.email ?? null,
       telefone: d.telefone,
       cpf: d.cpf ?? null,
+      cnpj: d.cnpj ?? null,
       rendaFamiliar: d.rendaFamiliar ?? null,
       estadoCivil: d.estadoCivil ?? null,
       profissao: d.profissao ?? null,
@@ -334,10 +337,13 @@ export async function atualizarDadosLead(ctx: Contexto, id: string, dados: unkno
   return prisma.$transaction(async (tx) => {
     const lead = await leadNoEscopo(tx, ctx, id);
     const novaPessoa = {
+      tipoPessoa: d.tipoPessoa ?? "PF",
       nome: d.nome,
+      razaoSocial: d.razaoSocial ?? null,
       email: d.email ?? null,
       telefone: d.telefone,
       cpf: d.cpf ?? null,
+      cnpj: d.cnpj ?? null,
       rendaFamiliar: d.rendaFamiliar ?? null,
       estadoCivil: d.estadoCivil ?? null,
       profissao: d.profissao ?? null,

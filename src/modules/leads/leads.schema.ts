@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apenasDigitos, validarCpf } from "@/lib/format";
+import { apenasDigitos, validarCnpj, validarCpf } from "@/lib/format";
 
 const textoOpcional = z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), z.string().trim().nullable().optional());
 const numeroOpcional = z.preprocess(
@@ -12,7 +12,9 @@ export const ORIGENS = ["Site", "Facebook Ads", "Instagram", "Google", "Portal Z
 export const ESTADOS_CIVIS = ["Solteiro(a)", "Casado(a)", "União estável", "Divorciado(a)", "Viúvo(a)"];
 
 export const pessoaCampos = {
+  tipoPessoa: z.enum(["PF", "PJ"]).default("PF"),
   nome: z.string().trim().min(2, "Informe o nome."),
+  razaoSocial: textoOpcional,
   email: z.preprocess((v) => (v === "" ? null : v), z.string().trim().email("E-mail inválido.").nullable().optional()),
   telefone: z
     .string()
@@ -21,6 +23,10 @@ export const pessoaCampos = {
   cpf: z.preprocess(
     (v) => (typeof v === "string" ? apenasDigitos(v) || null : v),
     z.string().refine(validarCpf, "CPF inválido.").nullable().optional(),
+  ),
+  cnpj: z.preprocess(
+    (v) => (typeof v === "string" ? apenasDigitos(v) || null : v),
+    z.string().refine(validarCnpj, "CNPJ inválido.").nullable().optional(),
   ),
   rendaFamiliar: numeroOpcional,
   estadoCivil: textoOpcional,

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { CHECKLIST_CREDITO, obterEnvioPorToken } from "@/modules/documentos/envio-publico.service";
+import { CHECKLIST_CREDITO, CHECKLIST_CREDITO_PJ, obterEnvioPorToken } from "@/modules/documentos/envio-publico.service";
 import { Logo } from "@/components/shared/Logo";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormEnvioPublico } from "./FormEnvioPublico";
@@ -41,10 +41,13 @@ export default async function EnviarDocumentosPublicoPage({
           <CardContent>
             <FormEnvioPublico
               token={info.token}
-              checklist={CHECKLIST_CREDITO}
+              checklistPF={CHECKLIST_CREDITO}
+              checklistPJ={CHECKLIST_CREDITO_PJ}
+              tipoInicial={info.preCadastro.pessoa.tipoPessoa === "PJ" ? "PJ" : "PF"}
               enviados={info.documentos.map((d) => ({
                 id: d.id,
                 tipo: d.tipo,
+                categoriaPessoa: d.categoriaPessoa,
                 nomeArquivo: d.nomeArquivo,
                 status: d.status,
               }))}

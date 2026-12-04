@@ -6,28 +6,19 @@ import { ErroNegocio } from "@/lib/result";
 import { escopoComissao, escopoLead, escopoPreCadastro, escopoRepasse, escopoReserva, type Contexto } from "@/lib/scope";
 import { TAMANHO_MAXIMO, TIPOS_ACEITOS, apagarArquivo, nomeSeguro, salvarArquivo } from "@/lib/storage";
 import { registrarHistorico } from "@/modules/historico/historico.service";
+import {
+  DOCUMENTOS_PF,
+  DOCUMENTOS_PJ,
+  DOCUMENTOS_PROCESSO,
+  TODOS_TIPOS_DOCUMENTO,
+  inferirCategoriaDocumento,
+  type CategoriaDocumento,
+} from "./catalogo-pf-pj";
 
 export type EntidadeDoc = "Lead" | "PreCadastro" | "Reserva" | "Repasse" | "Comissao";
 
-export const TIPOS_DOCUMENTO = [
-  "Documento de identidade",
-  "CPF",
-  "Comprovante de renda",
-  "Comprovante de residência",
-  "Certidão de estado civil",
-  "Extrato do FGTS",
-  "Declaração de IR",
-  "Carteira de trabalho",
-  "Ficha de reserva assinada",
-  "Comprovante do sinal",
-  "Contrato assinado",
-  "Contrato de compra e venda",
-  "Laudo de avaliação",
-  "Contrato de financiamento",
-  "Matrícula registrada",
-  "Nota fiscal",
-  "Outro",
-];
+export { DOCUMENTOS_PF, DOCUMENTOS_PJ, DOCUMENTOS_PROCESSO };
+export const TIPOS_DOCUMENTO = TODOS_TIPOS_DOCUMENTO;
 
 /** Garante que o perfil enxerga o registro dono dos documentos. */
 export async function exigirAcessoEntidade(ctx: Contexto, entidade: EntidadeDoc, id: string) {
@@ -57,12 +48,24 @@ export async function listarDocumentos(ctx: Contexto, entidade: EntidadeDoc, ent
   });
 }
 
-export async function enviarDocumento(ctx: Contexto, entidade: EntidadeDoc, entidadeId: string, tipo: string, arquivo: File) {
+export async function enviarDocumento(
+  ctx: Contexto,
+  entidade: EntidadeDoc,
+  entidadeId: string,
+  tipo: string,
+  arquivo: File,
+  categoriaInformada?: string,
+) {
   await exigirAcessoEntidade(ctx, entidade, entidadeId);
   if (!tipo.trim()) throw new ErroNegocio("Escolha o tipo do documento.");
   if (!arquivo || arquivo.size === 0) throw new ErroNegocio("Escolha um arquivo.");
   if (arquivo.size > TAMANHO_MAXIMO) throw new ErroNegocio("Arquivo maior que 3,5 MB. Reduza a foto ou envie em PDF.");
   if (arquivo.type && !TIPOS_ACEITOS.includes(arquivo.type)) throw new ErroNegocio("Formato não aceito. Envie PDF, JPG, PNG ou WEBP.");
+
+  const categoriaPessoa: CategoriaDocumento =
+    categoriaInformada === "PF" || categoriaInformada === "PJ" || categoriaInformada === "PROCESSO"
+      ? categoriaInformada
+      : inferirCategoriaDocumento(tipo);
 
   const chave = `${ctx.empresaId}/${entidade}/${entidadeId}/${randomUUID()}-${nomeSeguro(arquivo.name)}`;
   const ref = await salvarArquivo(chave, await arquivo.arrayBuffer(), arquivo.type || "application/octet-stream");
@@ -72,6 +75,7 @@ export async function enviarDocumento(ctx: Contexto, entidade: EntidadeDoc, enti
         empresaId: ctx.empresaId,
         entidade,
         entidadeId,
+        categoriaPessoa,
         tipo: tipo.trim(),
         nomeArquivo: arquivo.name.slice(0, 200),
         url: ref,
@@ -80,7 +84,7 @@ export async function enviarDocumento(ctx: Contexto, entidade: EntidadeDoc, enti
         enviadoPorId: ctx.usuarioId,
       },
     });
-    await registrarHistorico(tx, ctx, entidade, entidadeId, "documento enviado", null, `${d.tipo}: ${d.nomeArquivo}`);
+    await registrarHistorico(tx, ctx, entidade, entidadeId, "documento enviado", null, `[${categoriaPessoa}] ${d.tipo}: ${d.nomeArquivo}`);
     return d;
   });
 }

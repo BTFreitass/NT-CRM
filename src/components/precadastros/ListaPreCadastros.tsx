@@ -32,7 +32,7 @@ export async function ListaPreCadastros({ perfil, searchParams, modo }: { perfil
       : Promise.resolve([]),
     perfil !== "CORRESPONDENTE"
       ? prisma.lead.findMany({
-          where: { ...escopoLead(ctx), pessoa: { cpf: { not: null } } },
+          where: { ...escopoLead(ctx), pessoa: { OR: [{ cpf: { not: null } }, { cnpj: { not: null } }] } },
           select: { id: true, empreendimentoId: true, pessoa: { select: { nome: true, rendaFamiliar: true } } },
           orderBy: { criadoEm: "desc" },
           take: 80,

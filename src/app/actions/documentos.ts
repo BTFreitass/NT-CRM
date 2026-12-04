@@ -12,7 +12,14 @@ export async function enviarDocumentoAction(perfil: Perfil, entidade: EntidadeDo
   return executar(async () => {
     const arquivo = fd.get("arquivo");
     if (!(arquivo instanceof File)) throw new Error("Arquivo inválido");
-    await enviarDocumento(await exigirContexto(perfil), entidade, entidadeId, String(fd.get("tipo") ?? ""), arquivo);
+    await enviarDocumento(
+      await exigirContexto(perfil),
+      entidade,
+      entidadeId,
+      String(fd.get("tipo") ?? ""),
+      arquivo,
+      String(fd.get("categoriaPessoa") ?? ""),
+    );
     revalidatePath(PAINEIS[perfil].rota, "layout");
     return undefined;
   });

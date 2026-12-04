@@ -119,9 +119,10 @@ Presentes em todas as telas autenticadas do sistema (`AppShell`):
   - Valor do imóvel/financiamento, parcela estimada e filtro mensal.
   - Movimentação drag-and-drop respeitando regras de workflow e documentos obrigatórios.
 
-### 6.2 Pré-cadastros e Upload Público de Documentos
-- Análise de renda comprovada, FGTS, subsídio, valor de avaliação/financiamento e parecer do correspondente.
-- **Link Seguro de Envio de Documentos (`/enviar-documentos/[token]`):** O corretor ou correspondente gera um link público para o cliente subir RG, CPF, comprovante de renda e residência direto pelo celular, sem precisar fazer login, caindo automaticamente na pasta do processo.
+### 6.2 Pré-cadastros, Documentação PF/PJ Separada e Upload Público
+- Suporte a clientes **Pessoa Física (PF · CPF)** e **Pessoa Jurídica (PJ · CNPJ e Razão Social)** desde a criação do Lead até o Pré-cadastro.
+- **Documentação separada em abas (`Pessoa Física (PF)` | `Pessoa Jurídica (PJ)` | `Processo / Imóvel` | `Todos`):** checklists específicos para PF (RG/CNH, CPF, renda, IRPF, FGTS, CTPS) e PJ (Cartão CNPJ, Contrato Social, faturamento 12m, balanço/DRE, IRPJ/DEFIS, CNDs), permitindo inclusive combinar documentos PF e PJ na mesma pasta.
+- **Link Seguro de Envio de Documentos (`/enviar-documentos/[token]`):** O corretor ou correspondente gera um link público para o cliente alternar entre **PF** e **PJ** e subir fotos/PDFs direto pelo celular, sem precisar fazer login.
 - Chat interno integrado à Central de Mensagens.
 
 ### 6.3 Reservas, Propostas e Assinatura Eletrônica
@@ -144,6 +145,7 @@ Presentes em todas as telas autenticadas do sistema (`AppShell`):
   - Fechamento de lotes de pagamento e controle de nota fiscal.
 - **Financeiro Interno (`/gestor/financeiro`):** Contas a pagar e receber da imobiliária (tráfego pago, aluguel, equipe, receitas) com visão previsto x realizado.
 - **Gestão de Locações (`/gestor/locacoes`, `/imobiliaria/locacoes`, `/corretor/locacoes`):** Contratos de aluguel, cálculo automático de taxa de administração e repasse líquido ao proprietário, reajuste por índice (IGP-M/IPCA/INCC) em 1 clique e controle de vistoria de entrada/saída.
+- **Consórcios Imobiliários (`/gestor/consorcios`, `/coordenador/consorcios`, `/imobiliaria/consorcios`, `/corretor/consorcios`, `/correspondente/consorcios`):** Simulador completo fiel à planilha Virtus (embutido, crédito líquido liberado, taxa adm + adesão na 1ª ou diluída 1ª–12ª + fundo reserva, seguro 0,061%, parcela reduzida 25/35/50%, contemplação no mês escolhido e tabela pós-contemplação com Sorteio, Fixo 25%, Fixo 50%, Lance Livre e Lance Máximo — Sem Seguro e Com Seguro, presets de 1 clique e envio no WhatsApp), além da gestão de cotas, lances e visão em colunas (Kanban).
 - **Índices de Reajuste (`/gestor/indices`):** Cadastro mensal de INCC, IPCA e IGP-M com calculadora de correção acumulada.
 - **Seguros Imobiliários (`/gestor/seguros`):** Controle de apólices e vigências de Seguro Fiança, Incêndio e Habitacional.
 - **Assistência Técnica (`/gestor/pos-venda/assistencia`):** Gestão de chamados abertos pelos compradores pós-entrega.
@@ -218,4 +220,5 @@ Todas as páginas públicas são isoladas por `slug` da empresa:
 | 01/12/2026 | `a927b04` | Kanban unificado Gestor ↔ Correspondente (progresso de documentos, valores e barra de resumo), Espelho de Vendas com legenda clicável, Calculadora Financeira Rápida na barra superior, Modo Privacidade LGPD e Últimos Acessos automáticos. |
 | 02/12/2026 | `8ee6358` | Criação do Manual Oficial do Sistema (`MANUAL_DO_SISTEMA.md`) com atualização contínua a cada nova entrega. |
 | 02/12/2026 | `898ac66` / `cfaacc1` | Deslize horizontal no Kanban (Grab-to-Scroll) e correção de cleanup no Chat ao trocar de abas. |
-| 02/12/2026 | Atual | Suite completa de 3 blocos: Chat rápido direto nos cards do Kanban, alerta de docs recusados, botão "Subir pasta", atalho de pasta na Ficha do Lead, filtro de notificações + badge no Chat, Cadência D+0..D+7, Aceite Online de Proposta, Agenda Google Calendar + WhatsApp, Módulo de Locações, Onboarding 5 passos, White-Label por empresa, envio WhatsApp API/Web e Barra Mobile PWA. |
+| 02/12/2026 | `c8c860a` / `380a3f3` | Suite completa de 3 blocos: Chat rápido direto nos cards do Kanban (inclusive Leads com pasta/reserva), alerta de docs recusados, botão "Subir pasta", atalho de pasta na Ficha do Lead, filtro de notificações + badge no Chat, Cadência D+0..D+7, Aceite Online de Proposta, Agenda Google Calendar + WhatsApp, Módulo de Locações, Onboarding 5 passos, White-Label por empresa, envio WhatsApp API/Web e Barra Mobile PWA. |
+| 04/12/2026 | Atual | Documentação separada Pessoa Física (PF) e Pessoa Jurídica (PJ) no CRM e no link público de upload + suporte a CNPJ/Razão Social em Leads/Pré-cadastros + Módulo Completo de Consórcios Imobiliários (Motor fiel à planilha Virtus + Lista de Cotas/Lances + Andamento Kanban nos 5 painéis). |

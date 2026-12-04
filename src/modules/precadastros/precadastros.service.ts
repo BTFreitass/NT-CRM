@@ -74,7 +74,9 @@ export async function criarPreCadastro(ctx: Contexto, dados: unknown) {
   const d = novoPreCadastroSchema.parse(dados);
   const lead = await prisma.lead.findFirst({ where: { AND: [escopoLead(ctx), { id: d.leadId }] }, include: { pessoa: true } });
   if (!lead) throw new ErroNegocio("Lead não encontrado ou sem permissão.");
-  if (!lead.pessoa.cpf) throw new ErroNegocio("Preencha o CPF do cliente (aba Dados do lead) antes de criar o pré-cadastro.");
+  if (!lead.pessoa.cpf && !lead.pessoa.cnpj) {
+    throw new ErroNegocio("Preencha o CPF (PF) ou CNPJ (PJ) do cliente na aba Dados do lead antes de criar o pré-cadastro.");
+  }
   if (!lead.corretorId) throw new ErroNegocio("O lead precisa ter um corretor responsável.");
   const empreendimentoId = d.empreendimentoId || lead.empreendimentoId;
   if (!empreendimentoId || !(await opcoesEmpreendimentos(ctx)).some((e) => e.id === empreendimentoId)) throw new ErroNegocio("Escolha um empreendimento válido.");
