@@ -3,6 +3,7 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { cache } from "react";
 import { z } from "zod";
 import { authConfig } from "@/auth.config";
 import type { Perfil } from "@/generated/prisma/enums";
@@ -25,8 +26,10 @@ const nextAuth = NextAuth({
       async authorize(raw) {
         const parsed = credenciaisSchema.safeParse(raw);
         if (!parsed.success) return null;
-        const u = await verificarCredenciais(parsed.data.email, parsed.data.senha, parsed.data.codigoTotp);
-        if (!u || u.exigeTotp) return null;
+        const u = await verificarCredenciais(parsed.data.email, parsed.data.senha, parsed.data.codigoTotp, {
+          consumirCodigoRecuperacao: true,
+        });
+        if (!u || u.exigeTotp || u.bloqueado) return null;
         return {
           id: u.id,
           name: u.nome,
@@ -50,8 +53,26 @@ export const { handlers, signIn, signOut, unstable_update } = nextAuth;
  */
 export async function auth() {
   await connection();
-  return nextAuth.auth();
+  const session = await nextAuth.auth();
+  if (!session?.user?.id) return session;
+  // A sessão é um JWT de 12h: confere a cada requisição se o usuário e a empresa continuam
+  // ativos, para que desativar alguém corte o acesso na hora (e não só no próximo login).
+  const estado = await estadoDoUsuario(session.user.id);
+  if (!estado || !estado.ativo || !estado.empresa.ativa) return null;
+  session.user.deveTrocarSenha = estado.deveTrocarSenha;
+  return session;
 }
+
+/** Estado atual do usuário no banco, deduplicado por requisição. */
+const estadoDoUsuario = cache((usuarioId: string) =>
+  prisma.usuario.findUnique({
+    where: { id: usuarioId },
+    select: { ativo: true, deveTrocarSenha: true, empresa: { select: { ativa: true } } },
+  }),
+);
+
+/** Rota da tela de troca de senha obrigatória. */
+export const ROTA_TROCAR_SENHA = "/trocar-senha";
 
 /**
  * Garante sessão com o perfil exigido e devolve o Contexto para os services.
@@ -62,6 +83,7 @@ export async function exigirContexto(perfil: Perfil): Promise<Contexto & { nome:
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
   const u = session.user;
+  if (u.deveTrocarSenha) redirect(ROTA_TROCAR_SENHA);
   const ehAdmin = u.perfis.includes("GESTOR");
   if (!u.perfis.includes(perfil) && !ehAdmin) redirect("/escolher-painel");
 
@@ -102,7 +124,7 @@ export async function exigirContexto(perfil: Perfil): Promise<Contexto & { nome:
 export async function contextoAtual(): Promise<Contexto | null> {
   const session = await auth();
   const u = session?.user;
-  if (!u?.id || !u.perfilAtivo) return null;
+  if (!u?.id || !u.perfilAtivo || u.deveTrocarSenha) return null;
   return {
     usuarioId: u.id,
     empresaId: u.empresaId,

@@ -13,6 +13,7 @@ export const metadata: Metadata = { title: "Escolher painel" };
 export default async function EscolherPainelPage({ searchParams }: PageProps<"/escolher-painel">) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
+  if (session.user.deveTrocarSenha) redirect("/trocar-senha");
   const { negado } = await searchParams;
   const perfis = perfisAcessiveis(session.user.perfis);
 

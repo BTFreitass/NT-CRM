@@ -16,6 +16,7 @@ export const metadata: Metadata = { title: "Super-Admin · NT CRM SaaS" };
 export default async function SuperAdminPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
+  if (session.user.deveTrocarSenha) redirect("/trocar-senha");
   if (!(await verificarSuperAdmin(session.user.id))) redirect("/gestor");
 
   const dados = await dadosSuperAdmin(session.user.id);
