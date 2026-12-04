@@ -51,7 +51,7 @@ export function escopoTarefa(ctx: Contexto): Prisma.TarefaWhereInput {
 /**
  * Empreendimentos visíveis. GESTOR, COORDENADOR (matriz) e PDV: todos da empresa. IMOBILIARIA e corretor
  * ligado a imobiliária: só os associados à imobiliária. Corretor autônomo: todos ativos.
- * CORRESPONDENTE: os associados à sua empresa correspondente.
+ * CORRESPONDENTE: os associados à sua empresa correspondente. CONSORCIO: todos ativos (vínculo opcional no lead).
  */
 export function escopoEmpreendimento(ctx: Contexto): Prisma.EmpreendimentoWhereInput {
   const base = { empresaId: ctx.empresaId };
@@ -63,6 +63,7 @@ export function escopoEmpreendimento(ctx: Contexto): Prisma.EmpreendimentoWhereI
         ? { ...base, ativo: true, imobiliarias: { some: { imobiliariaId: ctx.imobiliariaId } } }
         : { ...base, ativo: true };
     case "PDV":
+    case "CONSORCIO":
       return { ...base, ativo: true };
     case "IMOBILIARIA":
       return { ...base, ativo: true, imobiliarias: { some: { imobiliariaId: ctx.imobiliariaId ?? NENHUM } } };

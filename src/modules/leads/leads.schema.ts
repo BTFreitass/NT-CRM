@@ -55,6 +55,9 @@ export const novoLeadSchema = z.object({
   corretorId: textoOpcional,
 });
 
+/** Lead criado no painel Consórcio: empreendimento opcional. */
+export const novoLeadSemEmpreendimentoSchema = novoLeadSchema.extend({ empreendimentoId: textoOpcional });
+
 export const dadosLeadSchema = z.object({
   ...pessoaCampos,
   empreendimentoId: textoOpcional,
