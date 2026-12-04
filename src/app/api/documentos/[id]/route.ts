@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { auth } from "@/lib/auth";
 import type { Perfil } from "@/generated/prisma/enums";
-import { abrirArquivo } from "@/lib/storage";
+import { abrirArquivo, TIPOS_EXIBICAO_SEGURA } from "@/lib/storage";
 import { documentoParaDownload } from "@/modules/documentos/documentos.service";
 
 /** Download de documento: confere sessão e escopo; redireciona para URL assinada (Supabase) ou serve o arquivo local. */
@@ -20,11 +20,16 @@ export async function GET(req: NextRequest, { params }: RouteContext<"/api/docum
     if (!d) return NextResponse.json({ erro: "Documento não encontrado." }, { status: 404 });
     const arq = await abrirArquivo(d.url);
     if ("redirecionar" in arq) return NextResponse.redirect(arq.redirecionar);
+    const mime = (d.mimeType ?? "").toLowerCase();
+    const seguro = TIPOS_EXIBICAO_SEGURA.has(mime);
     return new NextResponse(new Uint8Array(arq.conteudo), {
       headers: {
-        "Content-Type": d.mimeType ?? "application/octet-stream",
-        "Content-Disposition": `inline; filename="${encodeURIComponent(d.nomeArquivo)}"`,
+        "Content-Type": seguro ? mime : "application/octet-stream",
+        "Content-Disposition": `${seguro ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(d.nomeArquivo)}`,
         "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        // (sem CSP sandbox no PDF: o visualizador do Chrome não abre PDF em documento sandboxed)
+        ...(seguro ? {} : { "Content-Security-Policy": "sandbox; default-src 'none'" }),
       },
     });
   } catch {

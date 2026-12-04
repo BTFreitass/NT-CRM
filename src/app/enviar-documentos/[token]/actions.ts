@@ -1,14 +1,20 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { CategoriaDocumento } from "@/modules/documentos/catalogo-pf-pj";
 import { registrarDocumentoPublico } from "@/modules/documentos/envio-publico.service";
+import { executar, ErroNegocio, type Resultado } from "@/lib/result";
 
-export async function enviarDocumentoPublicoAction(
-  token: string,
-  dados: { tipo: string; categoriaPessoa?: CategoriaDocumento; nomeArquivo: string; url: string; mimeType?: string; tamanho?: number },
-) {
-  const res = await registrarDocumentoPublico(token, dados);
-  if (res.ok) revalidatePath(`/enviar-documentos/${token}`);
-  return res;
+/** Envio de documento pelo cliente (link público): o arquivo vai no FormData e é salvo pelo servidor. */
+export async function enviarDocumentoPublicoAction(token: string, fd: FormData): Promise<Resultado<undefined>> {
+  return executar(async () => {
+    const arquivo = fd.get("arquivo");
+    const res = await registrarDocumentoPublico(token, {
+      tipo: String(fd.get("tipo") ?? ""),
+      categoriaPessoa: String(fd.get("categoriaPessoa") ?? ""),
+      arquivo: arquivo instanceof File ? arquivo : null,
+    });
+    if (!res.ok) throw new ErroNegocio(res.erro);
+    revalidatePath(`/enviar-documentos/${token}`);
+    return undefined;
+  });
 }
