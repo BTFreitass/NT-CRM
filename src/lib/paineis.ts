@@ -6,6 +6,7 @@ export const TODOS_OS_PERFIS: Perfil[] = [
   "IMOBILIARIA",
   "CORRETOR",
   "CORRESPONDENTE",
+  "CONSORCIO",
   "PDV",
   "CLIENTE",
 ];
@@ -22,6 +23,7 @@ export const PAINEIS: Record<Perfil, { rota: string; nome: string; descricao: st
   IMOBILIARIA: { rota: "/imobiliaria", nome: "Imobiliária", descricao: "Leads e resultados da sua equipe" },
   CORRETOR: { rota: "/corretor", nome: "Corretor", descricao: "Seus leads, agenda e disponibilidade" },
   CORRESPONDENTE: { rota: "/correspondente", nome: "Correspondente", descricao: "Análise de crédito e repasse" },
+  CONSORCIO: { rota: "/consorcio", nome: "Consórcio", descricao: "Simulador Virtus, cotas, lances e contemplações" },
   PDV: { rota: "/pdv", nome: "Ponto de Venda", descricao: "Recepção do estande e corretor da vez" },
   CLIENTE: { rota: "/cliente", nome: "Portal do Cliente", descricao: "Suas unidades, boletos e obra" },
 };
@@ -231,6 +233,21 @@ export function menuDoPainel(perfil: Perfil): ItemMenu[] {
         { titulo: "Grupos e permissões", href: `${base}/grupos` },
         { titulo: "Consórcios", href: `${base}/consorcios` },
         { titulo: "Simulador", href: `${base}/simulador` },
+      ];
+    case "CONSORCIO":
+      return [
+        { titulo: "Início (Cotas)", href: base },
+        { titulo: "Simulador", href: `${base}/simulador` },
+        { titulo: "Andamento (Kanban)", href: `${base}/kanban` },
+        {
+          titulo: "Leads",
+          itens: [
+            { titulo: "Meus leads", href: `${base}/leads` },
+            { titulo: "Kanban de leads", href: `${base}/leads/kanban` },
+            { titulo: "Novo lead", href: `${base}/leads/novo` },
+          ],
+        },
+        agenda,
       ];
     case "PDV":
       return [

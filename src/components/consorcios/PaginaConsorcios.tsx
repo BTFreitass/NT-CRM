@@ -4,7 +4,13 @@ import { prisma } from "@/lib/prisma";
 import { escopoConsorcio, exigirPerfilConsorcio } from "@/modules/consorcios/consorcios.policy";
 import { PainelConsorcios } from "./PainelConsorcios";
 
-export async function PaginaConsorcios({ perfil }: { perfil: Perfil }) {
+export async function PaginaConsorcios({
+  perfil,
+  abaInicial = "simulador",
+}: {
+  perfil: Perfil;
+  abaInicial?: "simulador" | "lista" | "kanban";
+}) {
   const ctx = await exigirContexto(perfil);
   exigirPerfilConsorcio(ctx.perfil);
   const where = escopoConsorcio(ctx);
@@ -18,6 +24,7 @@ export async function PaginaConsorcios({ perfil }: { perfil: Perfil }) {
   return (
     <PainelConsorcios
       perfil={perfil}
+      abaInicial={abaInicial}
       cotas={cotas.map((c) => ({
         id: c.id,
         clienteNome: c.clienteNome,

@@ -2,7 +2,7 @@
 
 > **Última atualização:** 02/12/2026  
 > **URL de Produção:** https://nt-crm-eight.vercel.app  
-> **Arquitetura:** Aplicação única Multi-Empresa (SaaS) com isolamento total por `empresaId`, banco PostgreSQL (Supabase), 7 painéis integrados e 195+ rotas.
+> **Arquitetura:** Aplicação única Multi-Empresa (SaaS) com isolamento total por `empresaId`, banco PostgreSQL (Supabase), **8 painéis integrados** e 210+ rotas.
 
 ---
 
@@ -28,9 +28,9 @@ Pós-Venda & Portal do Cliente (Boletos · Obra · Assistência Técnica · NPS)
 
 ---
 
-## 2. Os 7 Painéis de Acesso (Perfis)
+## 2. Os 8 Painéis de Acesso (Perfis)
 
-Um mesmo usuário pode possuir um ou mais perfis. Ao entrar com múltiplos perfis, escolhe o painel em `/escolher-painel` ou alterna a qualquer momento pelo seletor no canto superior esquerdo. Usuários com perfil **GESTOR** têm acesso administrativo a todos os 7 painéis.
+Um mesmo usuário pode possuir um ou mais perfis. Ao entrar com múltiplos perfis, escolhe o painel em `/escolher-painel` ou alterna a qualquer momento pelo seletor no canto superior esquerdo. Usuários com perfil **GESTOR** têm acesso administrativo a todos os 8 painéis.
 
 | Painel | Rota Base | Quem usa | Escopo de dados |
 | :--- | :--- | :--- | :--- |
@@ -39,6 +39,7 @@ Um mesmo usuário pode possuir um ou mais perfis. Ao entrar com múltiplos perfi
 | **Imobiliária** | `/imobiliaria` | Gerentes de imobiliárias parceiras | Visualiza e gerencia apenas os corretores, leads, pastas, reservas, comissões e grupos de permissão da própria imobiliária. |
 | **Corretor** | `/corretor` | Corretores de imóveis | Vê seus próprios leads, agenda, desempenho individual, pré-cadastros, reservas, comissões, simulador, avaliador PDF, chaves e academia. |
 | **Correspondente (CCA)** | `/correspondente` | Correspondente bancário e sua equipe | Fila e Kanban de pré-cadastros e repasses enviados a ele (idêntico ao do Gestor), chat direto, simulador, cadastro da própria equipe e grupos de permissão. |
+| **Consórcio** | `/consorcio` | Especialistas e consultores de consórcio | Painel dedicado exclusivamente a consórcios: Simulador fiel à planilha Virtus, carteira de cotas & lances, andamento Kanban, leads próprios, agenda e mensagens. |
 | **Ponto de Venda (PDV)** | `/pdv` | Recepção de estandes e plantões | Cadastro rápido de visitantes, check-in de plantão, fila do "Corretor da Vez" e consulta ao Espelho de Vendas. |
 | **Portal do Cliente** | `/cliente` | Comprador final | Consulta às próprias unidades, boletos/financeiro, evolução da obra, documentos e abertura de chamados de assistência técnica. |
 
@@ -224,5 +225,6 @@ Todas as páginas públicas são isoladas por `slug` da empresa:
 | 02/12/2026 | `8ee6358` | Criação do Manual Oficial do Sistema (`MANUAL_DO_SISTEMA.md`) com atualização contínua a cada nova entrega. |
 | 02/12/2026 | `898ac66` / `cfaacc1` | Deslize horizontal no Kanban (Grab-to-Scroll) e correção de cleanup no Chat ao trocar de abas. |
 | 02/12/2026 | `c8c860a` / `380a3f3` | Suite completa de 3 blocos: Chat rápido direto nos cards do Kanban (inclusive Leads com pasta/reserva), alerta de docs recusados, botão "Subir pasta", atalho de pasta na Ficha do Lead, filtro de notificações + badge no Chat, Cadência D+0..D+7, Aceite Online de Proposta, Agenda Google Calendar + WhatsApp, Módulo de Locações, Onboarding 5 passos, White-Label por empresa, envio WhatsApp API/Web e Barra Mobile PWA. |
-| 04/12/2026 | Atual | Documentação separada Pessoa Física (PF) e Pessoa Jurídica (PJ) no CRM e no link público de upload + suporte a CNPJ/Razão Social em Leads/Pré-cadastros + Módulo Completo de Consórcios Imobiliários (Motor fiel à planilha Virtus + Lista de Cotas/Lances + Andamento Kanban nos 5 painéis). |
+| 04/12/2026 | `fb50886` | Documentação separada Pessoa Física (PF) e Pessoa Jurídica (PJ) no CRM e no link público de upload + suporte a CNPJ/Razão Social em Leads/Pré-cadastros + Módulo Completo de Consórcios Imobiliários (Motor fiel à planilha Virtus + Lista de Cotas/Lances + Andamento Kanban nos 5 painéis). |
 | 04/12/2026 | Revisão de segurança | Upload público de documentos gravado no armazenamento (e documentos antigos voltam a abrir), códigos de recuperação do 2FA corrigidos, bloqueio por tentativas, troca de senha obrigatória, sessão cortada ao desativar usuário, permissões e histórico em Locações e Consórcios, token obrigatório no webhook do Asaas, seed fora do deploy e sem apagar dados. |
+| 04/12/2026 | Atual | Criação do 8º painel exclusivo: **Painel Consórcio (`/consorcio`)** com perfil próprio `CONSORCIO`, menu dedicado (Cotas, Simulador Virtus, Kanban, Leads, Agenda, Mensagens) e Barra Mobile PWA. |

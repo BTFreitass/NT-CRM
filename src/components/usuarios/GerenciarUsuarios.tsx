@@ -31,7 +31,7 @@ export type UsuarioLinha = {
   leads: number;
 };
 
-const PERFIS: Perfil[] = ["GESTOR", "COORDENADOR", "IMOBILIARIA", "CORRETOR", "CORRESPONDENTE", "PDV"];
+const PERFIS: Perfil[] = ["GESTOR", "COORDENADOR", "IMOBILIARIA", "CORRETOR", "CORRESPONDENTE", "CONSORCIO", "PDV"];
 const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm shadow-xs";
 type Form = Omit<UsuarioLinha, "imobiliaria" | "leads"> & { senha: string };
 

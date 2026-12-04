@@ -15,7 +15,7 @@ export const situacaoSchema = z
     cancela: z.boolean().default(false),
     camposObrigatorios: z.array(z.string()).default([]),
     documentosObrigatorios: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
-    perfisPermitidos: z.array(z.enum(["GESTOR", "COORDENADOR", "IMOBILIARIA", "CORRETOR", "CORRESPONDENTE", "PDV", "CLIENTE"])).default([]),
+    perfisPermitidos: z.array(z.enum(["GESTOR", "COORDENADOR", "IMOBILIARIA", "CORRETOR", "CORRESPONDENTE", "CONSORCIO", "PDV", "CLIENTE"])).default([]),
   })
   .refine((d) => !(d.finaliza && d.cancela), { message: "Uma situação não pode finalizar e cancelar ao mesmo tempo.", path: ["cancela"] })
   .transform((d) => ({ ...d, camposObrigatorios: d.camposObrigatorios.filter((c) => c in (CAMPOS_POR_PROCESSO[d.processo] ?? {})) }));

@@ -57,10 +57,18 @@ export interface CotaUI {
 const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm shadow-xs";
 const n = (v: string) => Number(v.replace(/\./g, "").replace(",", ".")) || 0;
 
-export function PainelConsorcios({ perfil, cotas }: { perfil: Perfil; cotas: CotaUI[] }) {
+export function PainelConsorcios({
+  perfil,
+  cotas,
+  abaInicial = "simulador",
+}: {
+  perfil: Perfil;
+  cotas: CotaUI[];
+  abaInicial?: "simulador" | "lista" | "kanban";
+}) {
   const router = useRouter();
   const [pendente, startTransition] = useTransition();
-  const [aba, setAba] = useState<"simulador" | "lista" | "kanban">("simulador");
+  const [aba, setAba] = useState<"simulador" | "lista" | "kanban">(abaInicial);
   const [filtroAdmin, setFiltroAdmin] = useState("TODAS");
   const [filtroStatus, setFiltroStatus] = useState("TODOS");
 

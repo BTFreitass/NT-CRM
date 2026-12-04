@@ -22,7 +22,15 @@ export function BarraMobile({ perfil }: { perfil: Perfil }) {
           { titulo: "Espelho", href: `${base}/disponibilidade`, icone: LayoutGrid },
           { titulo: "Chat", href: `${base}/mensagens`, icone: MessageSquare },
         ]
-      : [
+      : perfil === "CONSORCIO"
+        ? [
+            { titulo: "Cotas", href: base, icone: Home },
+            { titulo: "Simulador", href: `${base}/simulador`, icone: LayoutGrid },
+            { titulo: "Kanban", href: `${base}/kanban`, icone: Columns3 },
+            { titulo: "Agenda", href: `${base}/agenda`, icone: CalendarDays },
+            { titulo: "Chat", href: `${base}/mensagens`, icone: MessageSquare },
+          ]
+        : [
           { titulo: "Início", href: base, icone: Home },
           { titulo: "Kanban", href: `${base}/leads/kanban`, icone: Columns3 },
           { titulo: "Espelho", href: `${base}/disponibilidade`, icone: LayoutGrid },

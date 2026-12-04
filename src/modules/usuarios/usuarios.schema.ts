@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { apenasDigitos } from "@/lib/format";
 
-export const PERFIS_CADASTRAVEIS = ["GESTOR", "COORDENADOR", "IMOBILIARIA", "CORRETOR", "CORRESPONDENTE", "PDV"] as const;
+export const PERFIS_CADASTRAVEIS = ["GESTOR", "COORDENADOR", "IMOBILIARIA", "CORRETOR", "CORRESPONDENTE", "CONSORCIO", "PDV"] as const;
 
 const opcional = z.preprocess((v) => (v === "" || v === undefined ? null : v), z.string().nullable());
 

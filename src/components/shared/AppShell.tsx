@@ -62,7 +62,8 @@ export async function AppShell({ perfil, children }: { perfil: Perfil; children:
               perfil === "COORDENADOR" ||
               perfil === "IMOBILIARIA" ||
               perfil === "CORRETOR" ||
-              perfil === "CORRESPONDENTE") && (
+              perfil === "CORRESPONDENTE" ||
+              perfil === "CONSORCIO") && (
               <Link
                 href={`${painel.rota}/mensagens`}
                 title="Central de Mensagens: converse direto com Correspondente, Gestor e Corretores"

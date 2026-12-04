@@ -26,6 +26,7 @@ export function escopoLead(ctx: Contexto): Prisma.LeadWhereInput {
     case "IMOBILIARIA":
       return { ...base, imobiliariaId: ctx.imobiliariaId ?? NENHUM };
     case "CORRETOR":
+    case "CONSORCIO":
       return { ...base, corretorId: ctx.usuarioId };
     default:
       return { ...base, id: NENHUM };
@@ -114,6 +115,7 @@ export function escopoPreCadastro(ctx: Contexto): Prisma.PreCadastroWhereInput {
     case "IMOBILIARIA":
       return { ...base, corretor: { imobiliariaId: ctx.imobiliariaId ?? NENHUM } };
     case "CORRETOR":
+    case "CONSORCIO":
       return { ...base, corretorId: ctx.usuarioId };
     case "CORRESPONDENTE":
       return { ...base, correspondenteId: ctx.correspondenteId ?? NENHUM };
@@ -133,6 +135,7 @@ export function escopoReserva(ctx: Contexto): Prisma.ReservaWhereInput {
     case "IMOBILIARIA":
       return { ...base, imobiliariaId: ctx.imobiliariaId ?? NENHUM };
     case "CORRETOR":
+    case "CONSORCIO":
       return { ...base, corretorId: ctx.usuarioId };
     case "CORRESPONDENTE":
       return { ...base, preCadastro: { correspondenteId: ctx.correspondenteId ?? NENHUM } };
