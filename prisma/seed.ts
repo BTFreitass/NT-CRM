@@ -289,14 +289,25 @@ async function configurarEmpresaVirtusUnicaVez() {
     include: { _count: { select: { usuarios: true } } },
   });
   if (exemplo && exemplo._count.usuarios === 0 && exemplo.id !== principal?.id) {
-    await prisma.workflowSituacao.deleteMany({ where: { empresaId: exemplo.id } });
-    await prisma.modeloContrato.deleteMany({ where: { empresaId: exemplo.id } });
-    await prisma.templateMensagem.deleteMany({ where: { empresaId: exemplo.id } });
-    await prisma.integracaoConfig.deleteMany({ where: { empresaId: exemplo.id } });
-    await prisma.faturaSaaS.deleteMany({ where: { empresaId: exemplo.id } });
-    await prisma.historico.deleteMany({ where: { empresaId: exemplo.id } });
-    await prisma.empresa.delete({ where: { id: exemplo.id } });
-    console.log("Empresa fictícia 'exemplo' removida.");
+    // Tudo numa transação: se sobrar alguma referência, nada é apagado e o seed segue em frente
+    // (antes, a regra de comissão padrão da empresa "exemplo" barrava o delete e derrubava o deploy).
+    const where = { empresaId: exemplo.id };
+    try {
+      await prisma.$transaction([
+        prisma.comissaoRegra.deleteMany({ where }),
+        prisma.workflowSituacao.deleteMany({ where }),
+        prisma.modeloContrato.deleteMany({ where }),
+        prisma.templateMensagem.deleteMany({ where }),
+        prisma.integracaoConfig.deleteMany({ where }),
+        prisma.faturaSaaS.deleteMany({ where }),
+        prisma.notificacao.deleteMany({ where }),
+        prisma.historico.deleteMany({ where }),
+        prisma.empresa.delete({ where: { id: exemplo.id } }),
+      ]);
+      console.log("Empresa fictícia 'exemplo' removida.");
+    } catch (e) {
+      console.warn("Empresa 'exemplo' não removida (ainda tem dados ligados a ela):", e instanceof Error ? e.message : e);
+    }
   }
 
   if (principal) {
