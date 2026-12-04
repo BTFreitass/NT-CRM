@@ -1,17 +1,26 @@
 import { NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
+
+function tokenIgual(recebido: string, esperado: string) {
+  const a = Buffer.from(recebido);
+  const b = Buffer.from(esperado);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 /**
  * Webhook do Asaas para baixa automática de faturas SaaS e controle de inadimplência.
- * Configure a URL /api/webhooks/asaas no painel do Asaas e (opcional) ASAAS_WEBHOOK_TOKEN na Vercel.
+ * Configure a URL /api/webhooks/asaas no painel do Asaas e ASAAS_WEBHOOK_TOKEN na Vercel (obrigatório em produção).
  */
 export async function POST(request: Request) {
   const tokenEsperado = process.env.ASAAS_WEBHOOK_TOKEN;
-  if (tokenEsperado) {
-    const recebido = request.headers.get("asaas-access-token");
-    if (recebido !== tokenEsperado) {
-      return NextResponse.json({ ok: false, erro: "Token inválido." }, { status: 401 });
+  if (!tokenEsperado) {
+    // Sem token configurado, qualquer um poderia dar baixa em faturas ou bloquear empresas.
+    if (process.env.NODE_ENV === "production") {
+      return NextResponse.json({ ok: false, erro: "ASAAS_WEBHOOK_TOKEN não configurado." }, { status: 503 });
     }
+  } else if (!tokenIgual(request.headers.get("asaas-access-token") ?? "", tokenEsperado)) {
+    return NextResponse.json({ ok: false, erro: "Token inválido." }, { status: 401 });
   }
 
   let body: { event?: string; payment?: { id?: string; externalReference?: string } };

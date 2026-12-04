@@ -6,6 +6,12 @@ import { exigirContexto } from "@/lib/auth";
 import { PAINEIS } from "@/lib/paineis";
 import { prisma } from "@/lib/prisma";
 import { executar, type Resultado } from "@/lib/result";
+import { registrarHistorico } from "@/modules/historico/historico.service";
+import {
+  exigirPerfilLocacao,
+  validarPercentualReajuste,
+  validarStatusLocacao,
+} from "@/modules/locacoes/locacoes.policy";
 
 const num = (v: string | number) => {
   if (typeof v === "number") return v;
@@ -30,6 +36,7 @@ export async function criarLocacaoAction(
 ): Promise<Resultado<string>> {
   return executar(async () => {
     const ctx = await exigirContexto(perfil);
+    exigirPerfilLocacao(ctx.perfil);
     const aluguel = num(dados.valorAluguel);
     if (!dados.imovelReferencia.trim() || !dados.proprietarioNome.trim() || !dados.inquilinoNome.trim() || aluguel <= 0) {
       throw new Error("Preencha imóvel, proprietário, inquilino e valor do aluguel.");
@@ -41,22 +48,27 @@ export async function criarLocacaoAction(
     if (Number.isNaN(inicio.getTime()) || Number.isNaN(fim.getTime())) {
       throw new Error("Informe datas válidas de início e fim da vigência.");
     }
+    if (fim <= inicio) throw new Error("O fim da vigência precisa ser depois do início.");
 
-    const criado = await prisma.contratoLocacao.create({
-      data: {
-        empresaId: ctx.empresaId,
-        imovelReferencia: dados.imovelReferencia.trim(),
-        proprietarioNome: dados.proprietarioNome.trim(),
-        inquilinoNome: dados.inquilinoNome.trim(),
-        inquilinoTelefone: dados.inquilinoTelefone?.trim() || null,
-        valorAluguel: aluguel,
-        taxaAdmPercentual: taxa,
-        diaVencimento: dia,
-        indiceReajuste: dados.indiceReajuste || "IGP-M",
-        inicioVigencia: inicio,
-        fimVigencia: fim,
-        observacoes: dados.observacoes?.trim() || null,
-      },
+    const criado = await prisma.$transaction(async (tx) => {
+      const c = await tx.contratoLocacao.create({
+        data: {
+          empresaId: ctx.empresaId,
+          imovelReferencia: dados.imovelReferencia.trim(),
+          proprietarioNome: dados.proprietarioNome.trim(),
+          inquilinoNome: dados.inquilinoNome.trim(),
+          inquilinoTelefone: dados.inquilinoTelefone?.trim() || null,
+          valorAluguel: aluguel,
+          taxaAdmPercentual: taxa,
+          diaVencimento: dia,
+          indiceReajuste: dados.indiceReajuste || "IGP-M",
+          inicioVigencia: inicio,
+          fimVigencia: fim,
+          observacoes: dados.observacoes?.trim() || null,
+        },
+      });
+      await registrarHistorico(tx, ctx, "ContratoLocacao", c.id, "criado", null, `${c.imovelReferencia} · ${c.inquilinoNome}`);
+      return c;
     });
     revalidatePath(PAINEIS[perfil].rota, "layout");
     return criado.id;
@@ -70,12 +82,22 @@ export async function aplicarReajusteLocacaoAction(
 ): Promise<Resultado<number>> {
   return executar(async () => {
     const ctx = await exigirContexto(perfil);
+    exigirPerfilLocacao(ctx.perfil, "reajustar");
+    validarPercentualReajuste(percentual);
     const contrato = await prisma.contratoLocacao.findFirst({ where: { id, empresaId: ctx.empresaId } });
     if (!contrato) throw new Error("Contrato de locação não encontrado.");
     const novoValor = Number((Number(contrato.valorAluguel) * (1 + percentual / 100)).toFixed(2));
-    await prisma.contratoLocacao.update({
-      where: { id: contrato.id },
-      data: { valorAluguel: novoValor },
+    await prisma.$transaction(async (tx) => {
+      await tx.contratoLocacao.update({ where: { id: contrato.id }, data: { valorAluguel: novoValor } });
+      await registrarHistorico(
+        tx,
+        ctx,
+        "ContratoLocacao",
+        contrato.id,
+        `valorAluguel (reajuste ${percentual}%)`,
+        String(contrato.valorAluguel),
+        String(novoValor),
+      );
     });
     revalidatePath(PAINEIS[perfil].rota, "layout");
     return novoValor;
@@ -90,11 +112,13 @@ export async function atualizarStatusLocacaoAction(
 ): Promise<Resultado<undefined>> {
   return executar(async () => {
     const ctx = await exigirContexto(perfil);
+    exigirPerfilLocacao(ctx.perfil);
+    validarStatusLocacao(campo, valor);
     const contrato = await prisma.contratoLocacao.findFirst({ where: { id, empresaId: ctx.empresaId } });
     if (!contrato) throw new Error("Contrato de locação não encontrado.");
-    await prisma.contratoLocacao.update({
-      where: { id: contrato.id },
-      data: { [campo]: valor },
+    await prisma.$transaction(async (tx) => {
+      await tx.contratoLocacao.update({ where: { id: contrato.id }, data: { [campo]: valor } });
+      await registrarHistorico(tx, ctx, "ContratoLocacao", contrato.id, campo, contrato[campo], valor);
     });
     revalidatePath(PAINEIS[perfil].rota, "layout");
     return undefined;

@@ -10,6 +10,7 @@ import {
   atualizarStatusLocacaoAction,
   criarLocacaoAction,
 } from "@/app/actions/locacoes";
+import { PERFIS_REAJUSTE_LOCACAO } from "@/modules/locacoes/locacoes.policy";
 import { formatarData, formatarMoeda } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -60,6 +61,7 @@ export function PainelLocacoes({ perfil, contratos }: { perfil: Perfil; contrato
   });
 
   const ativos = contratos.filter((c) => c.status === "ATIVO");
+  const podeReajustar = PERFIS_REAJUSTE_LOCACAO.includes(perfil);
   const totalAlugueis = ativos.reduce((acc, c) => acc + c.valorAluguel, 0);
   const totalTaxaAdm = ativos.reduce((acc, c) => acc + (c.valorAluguel * c.taxaAdmPercentual) / 100, 0);
   const totalRepasse = totalAlugueis - totalTaxaAdm;
@@ -252,9 +254,11 @@ export function PainelLocacoes({ perfil, contratos }: { perfil: Perfil; contrato
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <Button size="sm" variant="outline" disabled={pendente} onClick={() => reajustar(c)}>
-                        <Percent className="size-3.5" /> Reajustar ({c.indiceReajuste})
-                      </Button>
+                      {podeReajustar && (
+                        <Button size="sm" variant="outline" disabled={pendente} onClick={() => reajustar(c)}>
+                          <Percent className="size-3.5" /> Reajustar ({c.indiceReajuste})
+                        </Button>
+                      )}
                       <Button
                         size="sm"
                         variant="outline"
