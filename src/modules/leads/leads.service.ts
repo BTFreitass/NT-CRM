@@ -10,8 +10,15 @@ import { listarSituacoes, moverLeadNaTransacao } from "@/modules/workflow/workfl
 import { opcoesEmpreendimentos } from "@/modules/empreendimentos/empreendimentos.service";
 import { sortearCorretorNaTransacao } from "@/modules/distribuicao/distribuicao.service";
 import { calcularScore } from "./score";
-import { escolheCorretorAoCriar, podeCriarLead, podeTransferirLead } from "./leads.policy";
-import { dadosLeadSchema, filtroLeadsSchema, interacaoSchema, novoLeadSchema, type FiltroLeads } from "./leads.schema";
+import { criaLeadParaSi, empreendimentoOpcionalNoLead, escolheCorretorAoCriar, podeCriarLead, podeTransferirLead } from "./leads.policy";
+import {
+  dadosLeadSchema,
+  filtroLeadsSchema,
+  interacaoSchema,
+  novoLeadSchema,
+  novoLeadSemEmpreendimentoSchema,
+  type FiltroLeads,
+} from "./leads.schema";
 
 export const POR_PAGINA = 25;
 
@@ -205,13 +212,16 @@ export async function recalcularScore(tx: Tx, leadId: string) {
 
 export async function criarLead(ctx: Contexto, dados: unknown) {
   if (!podeCriarLead(ctx)) throw new ErroNegocio("Seu perfil não cadastra leads.");
-  const d = novoLeadSchema.parse(dados);
+  const d = (empreendimentoOpcionalNoLead(ctx) ? novoLeadSemEmpreendimentoSchema : novoLeadSchema).parse(dados);
+  const empreendimentoId = d.empreendimentoId ?? null;
 
-  const emps = await opcoesEmpreendimentos(ctx);
-  if (!emps.some((e) => e.id === d.empreendimentoId)) throw new ErroNegocio("Empreendimento inválido.");
+  if (empreendimentoId) {
+    const emps = await opcoesEmpreendimentos(ctx);
+    if (!emps.some((e) => e.id === empreendimentoId)) throw new ErroNegocio("Empreendimento inválido.");
+  }
 
-  let corretorId: string | null = ctx.perfil === "CORRETOR" ? ctx.usuarioId : null;
-  let imobiliariaId: string | null = ctx.perfil === "CORRETOR" ? ctx.imobiliariaId : ctx.perfil === "IMOBILIARIA" ? ctx.imobiliariaId : null;
+  let corretorId: string | null = criaLeadParaSi(ctx) ? ctx.usuarioId : null;
+  let imobiliariaId: string | null = criaLeadParaSi(ctx) || ctx.perfil === "IMOBILIARIA" ? ctx.imobiliariaId : null;
   if (escolheCorretorAoCriar(ctx) && d.corretorId) {
     const corretor = (await listarCorretores(ctx)).find((c) => c.id === d.corretorId);
     if (!corretor) throw new ErroNegocio("Corretor inválido.");
@@ -262,7 +272,7 @@ export async function criarLead(ctx: Contexto, dados: unknown) {
     let filaSorteada: string | null = null;
     if (!corretorFinal && ctx.perfil === "GESTOR") {
       const sorteio = await sortearCorretorNaTransacao(tx, ctx.empresaId, {
-        empreendimentoId: d.empreendimentoId,
+        empreendimentoId,
         origem: d.origem,
       });
       if (sorteio) {
@@ -276,7 +286,7 @@ export async function criarLead(ctx: Contexto, dados: unknown) {
       data: {
         empresaId: ctx.empresaId,
         pessoaId: pessoa.id,
-        empreendimentoId: d.empreendimentoId,
+        empreendimentoId,
         corretorId: corretorFinal,
         imobiliariaId: imobiliariaFinal,
         situacaoId: primeira.id,

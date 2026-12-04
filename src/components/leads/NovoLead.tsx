@@ -2,7 +2,7 @@ import type { Perfil } from "@/generated/prisma/enums";
 import { exigirContexto } from "@/lib/auth";
 import { PAINEIS } from "@/lib/paineis";
 import { opcoesLeads } from "@/modules/leads/leads.service";
-import { escolheCorretorAoCriar } from "@/modules/leads/leads.policy";
+import { empreendimentoOpcionalNoLead, escolheCorretorAoCriar } from "@/modules/leads/leads.policy";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormLead } from "./FormLead";
 
@@ -21,6 +21,7 @@ export async function NovoLead({ perfil }: { perfil: Perfil }) {
           modo="novo"
           empreendimentos={opcoes.empreendimentos}
           corretores={escolheCorretorAoCriar(ctx) ? opcoes.corretores : undefined}
+          empreendimentoOpcional={empreendimentoOpcionalNoLead(ctx)}
         />
       </CardContent>
     </Card>

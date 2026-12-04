@@ -9,7 +9,7 @@ import { ChevronDown, Loader2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import type { Perfil } from "@/generated/prisma/enums";
 import { atualizarLeadAction, criarLeadAction, verificarDuplicidadeAction } from "@/app/actions/leads";
-import { dadosLeadSchema, ESTADOS_CIVIS, novoLeadSchema, ORIGENS } from "@/modules/leads/leads.schema";
+import { dadosLeadSchema, ESTADOS_CIVIS, novoLeadSchema, novoLeadSemEmpreendimentoSchema, ORIGENS } from "@/modules/leads/leads.schema";
 import { apenasDigitos } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -30,6 +30,7 @@ export function FormLead({
   inicial,
   empreendimentos,
   corretores,
+  empreendimentoOpcional = false,
 }: {
   perfil: Perfil;
   base: string;
@@ -38,6 +39,8 @@ export function FormLead({
   inicial?: ValoresLead;
   empreendimentos: { id: string; nome: string }[];
   corretores?: { id: string; nome: string }[];
+  /** Painel Consórcio: lead sem empreendimento é permitido. */
+  empreendimentoOpcional?: boolean;
 }) {
   const router = useRouter();
   const [mais, setMais] = useState(modo === "editar");
@@ -46,7 +49,7 @@ export function FormLead({
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [pendente, startTransition] = useTransition();
 
-  const schema = modo === "novo" ? novoLeadSchema : dadosLeadSchema;
+  const schema = modo === "novo" ? (empreendimentoOpcional ? novoLeadSemEmpreendimentoSchema : novoLeadSchema) : dadosLeadSchema;
   const form = useForm<Entrada>({
     resolver: zodResolver(schema as typeof novoLeadSchema),
     defaultValues: {
@@ -141,9 +144,9 @@ export function FormLead({
         {campo("cnpj", "CNPJ (para PJ)", { inputMode: "numeric", placeholder: "00.000.000/0001-00" })}
         {campo("email", "E-mail", { type: "email", onBlur: checarDuplicidade })}
         <div className="grid gap-1.5">
-          <Label htmlFor="f-empreendimentoId">Empreendimento{modo === "novo" ? " *" : ""}</Label>
+          <Label htmlFor="f-empreendimentoId">Empreendimento{modo === "novo" && !empreendimentoOpcional ? " *" : ""}</Label>
           <select id="f-empreendimentoId" className={sel} {...register("empreendimentoId")}>
-            <option value="">Selecione…</option>
+            <option value="">{empreendimentoOpcional ? "Nenhum (opcional)" : "Selecione…"}</option>
             {empreendimentos.map((x) => (
               <option key={x.id} value={x.id}>
                 {x.nome}

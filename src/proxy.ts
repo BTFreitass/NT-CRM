@@ -34,6 +34,7 @@ export const config = {
     "/imobiliaria/:path*",
     "/corretor/:path*",
     "/correspondente/:path*",
+    "/consorcio/:path*",
     "/pdv/:path*",
     "/cliente/:path*",
   ],
