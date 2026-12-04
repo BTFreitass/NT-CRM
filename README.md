@@ -50,11 +50,11 @@ npm run db:seed               # cria os dados de demonstração (só se o banco 
 npm run dev                   # http://localhost:3000
 ```
 
-`npm run db:seed:recriar` apaga tudo e recria os dados de demonstração (bloqueado em produção).
+`npm run db:seed:recriar` apaga tudo e recria os dados de demonstração (bloqueado em produção e em qualquer banco com usuários reais).
 
 ## Usuários de demonstração
 
-Senha de todos: `ntcrm123` — **troque antes de usar com dados reais.**
+Senha de todos: `ntcrm123` (ou `SEED_SENHA`). Só para desenvolvimento: fora dele, quem entra com essa senha é obrigado a trocá-la. Para os testes no navegador, `PERMITIR_SENHA_PADRAO=1` (já definido no `playwright.config.ts`).
 
 | E-mail | Perfil |
 |---|---|
@@ -80,7 +80,7 @@ Senha de todos: `ntcrm123` — **troque antes de usar com dados reais.**
 ## Deploy (Vercel + Supabase)
 
 O projeto `nt-crm` na Vercel usa a integração Supabase (região São Paulo). O script
-`vercel-build` aplica as migrations, roda o seed só se o banco estiver vazio e faz o build.
+`vercel-build` aplica as migrations e faz o build. O seed **não** roda no deploy; em banco existente ele só completa padrões e nunca apaga dados.
 O banco é lido de `DATABASE_URL` ou das variáveis da integração (`POSTGRES_URL`,
 `POSTGRES_URL_NON_POOLING`); a chave de sessão vem de `AUTH_SECRET` ou é derivada do
 segredo do Supabase. Os documentos vão para o Supabase Storage (bucket privado

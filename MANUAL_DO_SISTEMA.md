@@ -122,7 +122,7 @@ Presentes em todas as telas autenticadas do sistema (`AppShell`):
 ### 6.2 Pré-cadastros, Documentação PF/PJ Separada e Upload Público
 - Suporte a clientes **Pessoa Física (PF · CPF)** e **Pessoa Jurídica (PJ · CNPJ e Razão Social)** desde a criação do Lead até o Pré-cadastro.
 - **Documentação separada em abas (`Pessoa Física (PF)` | `Pessoa Jurídica (PJ)` | `Processo / Imóvel` | `Todos`):** checklists específicos para PF (RG/CNH, CPF, renda, IRPF, FGTS, CTPS) e PJ (Cartão CNPJ, Contrato Social, faturamento 12m, balanço/DRE, IRPJ/DEFIS, CNDs), permitindo inclusive combinar documentos PF e PJ na mesma pasta.
-- **Link Seguro de Envio de Documentos (`/enviar-documentos/[token]`):** O corretor ou correspondente gera um link público para o cliente alternar entre **PF** e **PJ** e subir fotos/PDFs direto pelo celular, sem precisar fazer login.
+- **Link Seguro de Envio de Documentos (`/enviar-documentos/[token]`):** O corretor ou correspondente gera um link público para o cliente alternar entre **PF** e **PJ** e subir fotos/PDFs direto pelo celular, sem precisar fazer login. Os arquivos (PDF, JPG, PNG, WEBP ou HEIC, até 3,5 MB; fotos grandes são reduzidas automaticamente no celular) vão para o armazenamento seguro e abrem normalmente na ficha do pré-cadastro. Limite de 60 arquivos por link.
 - Chat interno integrado à Central de Mensagens.
 
 ### 6.3 Reservas, Propostas e Assinatura Eletrônica
@@ -144,8 +144,8 @@ Presentes em todas as telas autenticadas do sistema (`AppShell`):
   - Geração automática na venda, estorno automático em caso de distrato e suporte a cessão.
   - Fechamento de lotes de pagamento e controle de nota fiscal.
 - **Financeiro Interno (`/gestor/financeiro`):** Contas a pagar e receber da imobiliária (tráfego pago, aluguel, equipe, receitas) com visão previsto x realizado.
-- **Gestão de Locações (`/gestor/locacoes`, `/imobiliaria/locacoes`, `/corretor/locacoes`):** Contratos de aluguel, cálculo automático de taxa de administração e repasse líquido ao proprietário, reajuste por índice (IGP-M/IPCA/INCC) em 1 clique e controle de vistoria de entrada/saída.
-- **Consórcios Imobiliários (`/gestor/consorcios`, `/coordenador/consorcios`, `/imobiliaria/consorcios`, `/corretor/consorcios`, `/correspondente/consorcios`):** Simulador completo fiel à planilha Virtus (embutido, crédito líquido liberado, taxa adm + adesão na 1ª ou diluída 1ª–12ª + fundo reserva, seguro 0,061%, parcela reduzida 25/35/50%, contemplação no mês escolhido e tabela pós-contemplação com Sorteio, Fixo 25%, Fixo 50%, Lance Livre e Lance Máximo — Sem Seguro e Com Seguro, presets de 1 clique e envio no WhatsApp), além da gestão de cotas, lances e visão em colunas (Kanban).
+- **Gestão de Locações (`/gestor/locacoes`, `/imobiliaria/locacoes`, `/corretor/locacoes`):** Contratos de aluguel, cálculo automático de taxa de administração e repasse líquido ao proprietário, reajuste por índice (IGP-M/IPCA/INCC) em 1 clique (somente Gestor, Coordenador e Imobiliária, entre -50% e 100%) e controle de vistoria de entrada/saída. Toda alteração fica no Histórico.
+- **Consórcios Imobiliários (`/gestor/consorcios`, `/coordenador/consorcios`, `/imobiliaria/consorcios`, `/corretor/consorcios`, `/correspondente/consorcios`):** Simulador completo fiel à planilha Virtus (embutido, crédito líquido liberado, taxa adm + adesão na 1ª ou diluída 1ª–12ª + fundo reserva, seguro 0,061%, parcela reduzida 25/35/50%, contemplação no mês escolhido e tabela pós-contemplação com Sorteio, Fixo 25%, Fixo 50%, Lance Livre e Lance Máximo — Sem Seguro e Com Seguro, presets de 1 clique e envio no WhatsApp), além da gestão de cotas, lances e visão em colunas (Kanban). Cada perfil vê só as suas cotas (corretor as próprias, imobiliária as da sua equipe, gestor e correspondente todas) e toda alteração fica no Histórico.
 - **Índices de Reajuste (`/gestor/indices`):** Cadastro mensal de INCC, IPCA e IGP-M com calculadora de correção acumulada.
 - **Seguros Imobiliários (`/gestor/seguros`):** Controle de apólices e vigências de Seguro Fiança, Incêndio e Habitacional.
 - **Assistência Técnica (`/gestor/pos-venda/assistencia`):** Gestão de chamados abertos pelos compradores pós-entrega.
@@ -206,6 +206,9 @@ Todas as páginas públicas são isoladas por `slug` da empresa:
 - **Segurança & Auditoria:**
   - Isolamento multi-tenant obrigatório (`empresaId`) em todas as consultas.
   - Autenticação segura com bcrypt + **2FA TOTP** com códigos de recuperação.
+  - **Bloqueio de 15 minutos** após 5 tentativas erradas de senha ou de código 2FA.
+  - **Troca de senha obrigatória** (`/trocar-senha`) no primeiro acesso, quando o gestor define a senha de alguém ou quando a pessoa entra com a senha padrão de demonstração. Até trocar, nenhum painel abre.
+  - Desativar um usuário (ou a empresa) **corta o acesso na hora**, mesmo de quem já estava logado.
   - Registro imutável em **Histórico** (quem alterou, campo, valor anterior, novo valor e data/hora) para toda entidade de negócio.
   - Conformidade LGPD (mascaramento de CPF, Modo Privacidade na barra superior, páginas `/privacidade` e `/termos`).
 
@@ -222,3 +225,4 @@ Todas as páginas públicas são isoladas por `slug` da empresa:
 | 02/12/2026 | `898ac66` / `cfaacc1` | Deslize horizontal no Kanban (Grab-to-Scroll) e correção de cleanup no Chat ao trocar de abas. |
 | 02/12/2026 | `c8c860a` / `380a3f3` | Suite completa de 3 blocos: Chat rápido direto nos cards do Kanban (inclusive Leads com pasta/reserva), alerta de docs recusados, botão "Subir pasta", atalho de pasta na Ficha do Lead, filtro de notificações + badge no Chat, Cadência D+0..D+7, Aceite Online de Proposta, Agenda Google Calendar + WhatsApp, Módulo de Locações, Onboarding 5 passos, White-Label por empresa, envio WhatsApp API/Web e Barra Mobile PWA. |
 | 04/12/2026 | Atual | Documentação separada Pessoa Física (PF) e Pessoa Jurídica (PJ) no CRM e no link público de upload + suporte a CNPJ/Razão Social em Leads/Pré-cadastros + Módulo Completo de Consórcios Imobiliários (Motor fiel à planilha Virtus + Lista de Cotas/Lances + Andamento Kanban nos 5 painéis). |
+| 04/12/2026 | Revisão de segurança | Upload público de documentos gravado no armazenamento (e documentos antigos voltam a abrir), códigos de recuperação do 2FA corrigidos, bloqueio por tentativas, troca de senha obrigatória, sessão cortada ao desativar usuário, permissões e histórico em Locações e Consórcios, token obrigatório no webhook do Asaas, seed fora do deploy e sem apagar dados. |

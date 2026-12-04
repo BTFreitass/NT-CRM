@@ -9,7 +9,7 @@ test("corretor cria lead, registra ligação, agenda visita e move no kanban at�
 
   // 1. Cria o lead
   await page.goto("/corretor/leads/novo");
-  await page.getByLabel("Nome *").fill(nome);
+  await page.getByLabel("Nome / Contato *").fill(nome);
   await page.getByLabel("Telefone *").fill(telefone);
   await page.getByRole("button", { name: "Cadastrar lead" }).click();
   await expect(page.getByRole("heading", { name: nome })).toBeVisible();
@@ -18,13 +18,13 @@ test("corretor cria lead, registra ligação, agenda visita e move no kanban at�
   // 2. Registra uma ligação
   await page.getByRole("radio", { name: "Ligação" }).click();
   await page.getByLabel("Descrição da interação").fill("Primeiro contato, quer visitar no sábado.");
-  await page.getByRole("button", { name: "Registrar" }).click();
+  await page.getByRole("button", { name: "Registrar", exact: true }).click();
   await expect(page.getByText("Primeiro contato, quer visitar no sábado.")).toBeVisible();
 
   // 3. Agenda a visita
   await page.getByRole("tab", { name: /Tarefas/ }).click();
-  await page.getByLabel("Título").fill("Visita ao decorado");
-  await page.getByLabel("Tipo").selectOption("VISITA");
+  await page.getByLabel("Título", { exact: true }).fill("Visita ao decorado");
+  await page.getByLabel("Tipo", { exact: true }).selectOption("VISITA");
   await page.getByRole("button", { name: "Agendar visita" }).click();
   await expect(page.getByText("Visita ao decorado")).toBeVisible();
 

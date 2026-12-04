@@ -1,6 +1,6 @@
 # NT CRM — Estado do projeto
 
-Última atualização: **30/11/2026**
+Última atualização: **04/12/2026**
 
 | | |
 |---|---|
@@ -80,17 +80,19 @@ Todas as 5 fases planejadas foram concluídas! Os próximos passos recomendados 
 ---
 
 ## ⚠️ Pendências e cuidados atuais
-- Os usuários de demonstração usam a senha `ntcrm123` — **trocar antes de colocar dados reais**
-  (ou criar usuários reais e desativar os de demonstração).
-- O banco de produção está com **dados de demonstração** (16 reservas, 7 repasses, 14 comissões).
-  Antes de usar de verdade, combinar a limpeza desses dados.
+- **Senhas padrão:** quem entrar com a senha de demonstração é obrigado a trocá-la antes de usar o sistema.
+  Mesmo assim, o gestor deve conferir que toda a equipe já trocou (a senha padrão era pública no repositório).
+- **Seed fora do deploy (04/12/2026):** o deploy da Vercel só roda as migrations. O seed não apaga mais nada
+  em banco existente; para completar padrões de workflow rode `npm run db:seed` manualmente.
+- **Variáveis obrigatórias em produção:** `CRON_SECRET` (vencimentos automáticos), `ASAAS_WEBHOOK_TOKEN`
+  (webhook de faturas) e, de preferência, `APP_URL` (links de e-mail).
 - Backup dos dados: feito pelo painel do Supabase (Database → Backups).
 
 ---
 
 ## Como validar cada fase
 Cada fase só é considerada concluída quando tem: migrations do banco, dados de demonstração
-atualizados, testes automáticos passando (hoje: 126 testes de regras + 12 testes de fluxo no
+atualizados, testes automáticos passando (hoje: 175 testes de regras + 12 testes de fluxo no
 navegador), build sem erros e publicação conferida no site.
 
 Detalhes técnicos (arquitetura, modelo de dados, regras) em [`CLAUDE.md`](./CLAUDE.md);
